@@ -8,7 +8,8 @@
 | τ²-bench-verified | commit `864350a` (editable checkout) | |
 | bfcl-eval's and τ²'s dependencies (litellm, mcp, openai, ...) | `apptainer/run-env-constraints.txt` | Every package of the C1–C3 run environment, used with `-c` |
 | llama.cpp | commit `d812350` (v0.6.0) | Built for sm 60/80/90 and a portable CPU build |
-| Container | `apptainer/base.def` (stage A, network) + `apptainer/testbed.def` (stage B, compiles llama.cpp offline) | `slurm/build_apptainer.sbatch` |
+| Container, GPU (cluster) | `apptainer/base.def` (stage A, network) + `apptainer/testbed.def` (stage B, compiles llama.cpp offline) | `slurm/build_apptainer.sbatch`; not built yet |
+| Container, CPU (laptop, CI, outside reruns) | `Dockerfile` | Same pins; portable CPU build of llama.cpp |
 
 Local environment from the lock:
 
@@ -21,3 +22,7 @@ uv pip install -r /tmp/req.txt && uv pip install --no-deps -e . && uv pip instal
 Checked 2026-11-30: a fresh environment built this way (plus τ² with the constraints file) passes the unit suite,
 298 passed and 15 skipped, on macOS arm64. `scripts/setup_env.sh` (used by CI and the cluster) is unchanged and
 still resolves from `pyproject.toml`; switching it to the lock is a separate step.
+
+Docker image, checked 2026-11-30 on macOS arm64 (Docker 28.5): `docker build -t cmpe295a-testbed .` builds (3.4 GB);
+inside it, `llama-server --version` reports commit d81235049, and `python -m pytest -q` gives 298 passed and 15
+skipped, the same as the local lock-based environment.
