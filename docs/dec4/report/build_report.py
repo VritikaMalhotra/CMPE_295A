@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Fill the Ch. 1-2 report template (docs/dec4/CMPE295A_Report_Ch1-2_outline_2026-11-09.docx) with the draft text.
 
-Sources, all in this folder: front.md (abstract, glossary), ch1.md, ch2.md, the two architecture figures, and the
+Sources, all in this folder: front.md (abstract, glossary), ch1.md, ch2.md, appendix.md (Appendix A), the two
+architecture figures, and the
 APA reference list in references.md (keys cited as [@key]). Output: the filled .docx. The template's
 styles are kept: IndentedParagraph body, Heading2/3, Bullet, tablecaption and FigureCaption (both auto-numbered),
 ReferenceEntry. Fields (table of contents, lists of figures and tables) are updated by export_pdf.sh, which also
@@ -204,7 +205,7 @@ def main() -> None:
     for v in REFS.values():
         if v["cite"].endswith(".") and not v["cite"].endswith("et al."):
             v["cite"] = v["cite"][:-1]
-    texts = {n: open(os.path.join(HERE, n)).read() for n in ("front.md", "ch1.md", "ch2.md")}
+    texts = {n: open(os.path.join(HERE, n)).read() for n in ("front.md", "ch1.md", "ch2.md", "appendix.md")}
     allkeys = list(dict.fromkeys(k.strip().lstrip("@") for t in texts.values()
                                  for m in re.finditer(r"\[(@[^\]]+)\]", t) for k in m.group(1).split(";")))
     assign_suffixes(allkeys)
@@ -213,6 +214,7 @@ def main() -> None:
     abstract = front.split("# Abstract", 1)[1].split("# Glossary", 1)[0].strip()
     glossary = [ln for ln in front.split("# Glossary", 1)[1].splitlines() if ln.strip()]
     ch1, ch2 = convert(texts["ch1.md"]), convert(texts["ch2.md"])
+    app = convert(texts["appendix.md"])
 
     tmp = tempfile.mkdtemp()
     with zipfile.ZipFile(a.template) as z:
@@ -235,6 +237,7 @@ def main() -> None:
     i_glo = find(lambda p: style(p) == "GlossaryHeading")
     i_ref = find(lambda p: style(p) == "RefHeading")
     i_app = find(lambda p: style(p) == "AppendixHeading")
+    i_appA = find(lambda p: "Description of Implementation Repository" in text(p), i_app)
 
     refs_xml = "".join(ref_entry(REFS[k]["entry"].replace(f"({REFS[k]['year']}", f"({SUFFIX.get(k, REFS[k]['year'])}", 1))
                        for k in sorted(CITED, key=lambda k: REFS[k]["entry"].lower()))
@@ -243,6 +246,7 @@ def main() -> None:
 
     # splice from the end so earlier offsets stay valid
     edits = [  # (first index replaced, last index replaced, new xml); keep the headings themselves
+        (i_appA + 1, i_appA, app),     # insert after the Appendix A heading (first > last: insert only)
         (i_ref + 1, i_app - 1, refs_xml),
         (i_glo + 1, i_ref - 1, gl_xml),
         (i_h1b + 1, i_glo - 1, ch2),

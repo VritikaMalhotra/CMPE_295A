@@ -23,7 +23,7 @@ Template: `295A Final Report - 1st 2 Chapters-1.docx` (Canvas file 88201936). Ch
 | Ch. 2: Introduction with a diagram; Architecture Subsystems | present (Figures 1 and 2, Table 3) | none |
 | Glossary | present | none |
 | References (APA; the syllabus points to APA 6 and the Purdue OWL) | present; 47 entries | see APA notes below |
-| Appendix "Description of Implementation Repository" | present (Appendix A) | check that it names the branch the reader should use (`main` is behind `m3-damage-runs`) |
+| Appendix "Description of Implementation Repository" | **heading only, no content** in v1 | **fixed in v2**: `report/appendix.md` (repository, layout, how to reproduce a run, branch note) |
 
 ## Build and file problems
 
@@ -60,7 +60,8 @@ confirmatory numbers are added.
   LibreOffice, exports the PDF, and fails if any "Error!" text remains.
 - APA: 13 entries trimmed to one URL (the DOI when there is one). Still open: entries that end their author list with
   "et al." need the full list from the source papers.
-- Still open: degree line per member; writing pass; Appendix A branch note.
+- Appendix A written (`report/appendix.md`; it was empty in v1). The PDF is now 50 pages.
+- Still open: degree line per member; writing pass (long sentences).
 
 ## Open questions for the team (also on the Dec 4 agenda)
 
