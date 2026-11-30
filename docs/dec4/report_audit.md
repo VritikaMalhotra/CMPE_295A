@@ -61,7 +61,8 @@ confirmatory numbers are added.
 - APA: 13 entries trimmed to one URL (the DOI when there is one). Still open: entries that end their author list with
   "et al." need the full list from the source papers.
 - Appendix A written (`report/appendix.md`; it was empty in v1). The PDF is now 50 pages.
-- Still open: degree line per member; writing pass (long sentences).
+- Writing pass: 14 run-on sentences split at their semicolons or clause joints (abstract 1, Ch. 1 10, Ch. 2 3); no word or citation changed. Mechanical checks clean (no repeated words or stray spaces).
+- Still open: degree line per member; APA author lists ending in "et al."; the team's own read-through.
 
 ## Open questions for the team (also on the Dec 4 agenda)
 
