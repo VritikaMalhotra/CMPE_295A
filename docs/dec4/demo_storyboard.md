@@ -42,9 +42,11 @@ agreement study are the remaining M3 item; they move to <date>." Don't show a κ
 ## Checklist
 
 - [ ] Format decided: live in the Dec 4 meeting, or recorded Dec 3 (ask Bertin, or decide as a team by Wed Dec 2)
-- [ ] `demo.py` prints every shot without errors on a clean clone (Yashashav, Tue Dec 1)
-- [ ] Shot 4: one BFCL episode chosen by the rule in `demo.py` (first episode, by task id, of the Qwen3-0.6B
-      holdout reference where the BF16 and Q4_0 runs diverge), not picked by hand
+- [x] `demo.py` prints shots 2–9 (offline) and 3–5 (`--live`) without errors (2026-11-30)
+- [x] Shots 4–5: the episode is the Qwen3-0.6B `bfcl_multi_turn_base` worked example (task multi_turn_base_122,
+      seed 1), chosen by the worked-example tool, not by hand. With `--live`, shot 5 shows the split at turn 3:
+      BF16 calls `trading_logout` with `"arguments": {}`, Q4_0 drops the arguments key, the step is labelled
+      malformed and the episode fails
 - [ ] Shot 6: codebook v1 / κ ready, or the fallback wording agreed (Vritika, Wed Dec 2)
 - [ ] Shot 9: the team agrees how to label the H1/RQ2/RQ3 results on screen before the advisor rules on it
 - [ ] Terminal: font ≥ 16 pt, dark theme, window 1920×1080, no tokens, passwords or home-directory paths in the
