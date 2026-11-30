@@ -22,7 +22,8 @@ exp(mean d), the geometric mean of the per-task ratios; its CI is a bootstrap th
 permutation test on the shifted d (as RQ2 contrast 7); p_TOST = max of the two; equivalence is shown if the Holm
 p_TOST < 0.05. One-sided option: only H0b.
 
-Input (PROPOSED schema, written by the C4 driver): one row per agent step with the columns in STEP_COLUMNS; a memory
+Input (PROPOSED schema, written by the C4 driver): one row per agent step with the columns in STEP_COLUMNS
+(latency_ms is the request wall time; TTFT = latency_ms - decode_ms, plan §3.6); a memory
 table with one row per (model, config, backend): file_bytes, resident_peak_bytes.
 
     python analysis/rq4_tests.py --steps <c4 steps .parquet/.jsonl> [...] --memory <memory .json> \\
@@ -54,7 +55,7 @@ CLAIMS = [  # (id, treatment, base, metric, backend)
     (5, "QAD-KL+CE", "Q4_0", "decode_ms_per_token", "cpu"),
 ]
 PREDICTED_MEMORY = {"Q8_0": 1.9, "R2c": 2.9, "R1": 1.0}
-STEP_COLUMNS = ["model", "config", "backend", "task_id", "rep", "decode_ms", "completion_tokens", "ttft_ms"]
+STEP_COLUMNS = ["model", "config", "backend", "task_id", "rep", "decode_ms", "completion_tokens", "latency_ms"]
 OPTIONAL_COLUMNS = ["extra_tokens", "energy_j"]
 
 
@@ -112,9 +113,12 @@ def load_steps(paths: list[str]) -> pd.DataFrame:
 
 
 def prepare(df: pd.DataFrame) -> pd.DataFrame:
-    """Drop steps that generated no tokens and add decode ms per token."""
+    """Drop steps that generated no tokens; add decode ms per token and TTFT as plan §3.6 defines it:
+    request wall time minus decode time, so grammar setup counts. The server's own prompt time (the step log's
+    ttft_ms) leaves grammar setup out, so it is not used."""
     df = df[df["completion_tokens"] > 0].copy()
     df["decode_ms_per_token"] = df["decode_ms"] / df["completion_tokens"]
+    df["ttft_ms"] = df["latency_ms"] - df["decode_ms"]
     return df
 
 

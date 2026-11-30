@@ -22,7 +22,8 @@ def synth(factors: dict, n_tasks=20, n_reps=10, n_steps=4, noise=0.02, seed=1) -
                             toks = 40
                             ms = base * f * (4 if backend == "cpu" else 1) * rng.lognormal(0, noise) * toks
                             rows.append({"model": m, "config": cfg, "backend": backend, "task_id": f"t{t}", "rep": r,
-                                         "decode_ms": ms, "completion_tokens": toks, "ttft_ms": 80 * f})
+                                         "decode_ms": ms, "completion_tokens": toks,
+                                         "latency_ms": ms + 80 * f, "ttft_ms": 75.0})
     return pd.DataFrame(rows)
 
 
@@ -66,14 +67,15 @@ def test_missing_configuration_is_untestable_not_an_error():
 
 def test_reported_ttft_and_memory_ratios():
     data = synth({"R1": 1.0, "QAD-KL": 1.0, "QAD-KL+CE": 1.0})
-    data.loc[data.config == "R1", "ttft_ms"] *= 1.5            # grammar setup lands on TTFT
+    r1 = data.config == "R1"
+    data.loc[r1, "latency_ms"] += 40.0     # grammar setup: in the wall time, not in the server's prompt time
     mem = pd.DataFrame([{"model": "qwen3-0.6b", "config": "Q4_0", "backend": "cuda", "file_bytes": 100,
                          "resident_peak_bytes": 120},
                         {"model": "qwen3-0.6b", "config": "Q8_0", "backend": "cuda", "file_bytes": 190,
                          "resident_peak_bytes": 220}])
     res = rq4.analyse(data, mem)
     r1 = {r["backend"]: r for r in res["reported"]["r1_ttft"]}
-    assert 1.45 < r1["cuda"]["ratio"] < 1.55
+    assert 1.45 < r1["cuda"]["ratio"] < 1.55      # (80 + 40) / 80: counted from latency_ms - decode_ms
     q8 = [r for r in res["reported"]["memory"] if r["config"] == "Q8_0"][0]
     assert q8["file_bytes_ratio"] == pytest.approx(1.9) and q8["predicted"] == 1.9
 
@@ -89,3 +91,10 @@ def test_load_steps_rejects_missing_columns(tmp_path):
     pd.DataFrame([{"model": "qwen3-0.6b", "config": "Q4_0"}]).to_json(p, orient="records", lines=True)
     with pytest.raises(ValueError):
         rq4.load_steps([str(p)])
+
+
+def test_ttft_comes_from_latency_minus_decode_not_the_logged_ttft():
+    data = synth({"R1": 1.0})
+    data["ttft_ms"] = 1.0                       # the logged field is ignored
+    out = rq4.prepare(data)
+    assert (out["ttft_ms"] - (out["latency_ms"] - out["decode_ms"])).abs().max() < 1e-9
