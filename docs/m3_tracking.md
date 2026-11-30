@@ -143,7 +143,7 @@ Last refresh: **2026-11-18T22:27-08:00** (Ekant's account, read-only over the gr
 | R2 variants (R2b layer-selective) | Yashashav (resumed by Ekant) | 2026-11-22 | **done for all three core models** (2026-11-20): Qwen3-1.7B 5.52 bpw, LFM2.5-1.2B 5.57 bpw, both FR-E10 pass and KL-checked on both backends (`docs/m3_results.md`). Yashashav's 112007–112014 can be cancelled |
 | R3 QAD training | Yashashav (trainer, pilot and runs by Ekant) | – | **done** (2026-11-21): 9 runs, 12 GGUF files exported code-exact and KL-checked on both backends (`docs/m3_results.md`, `results/m3/r3_*.json`) |
 | Label 300 pilot steps, second labeler, kappa → codebook v1 | Vritika, Ekant | – | label kit ready |
-| Damage map v1 | Vritika | 2026-12-04 | preview done (`docs/m3_damage_map_v1.md`); panel B scale fix before the deck |
+| Damage map v1 | Vritika | 2026-12-04 | preview done (`docs/m3_damage_map_v1.md`); **panel B scale fixed 2026-11-30** (Yashashav, `dec4-yashashav`): small multiples, one y-axis per model from 0, since LFM2.5-2.6B (~50%) flattened the other five (1–9%); data and panel A unchanged |
 | File OSF pre-registration | Vritika / Ekant | – | **filed 2026-11-22** (https://osf.io/xwq5y, embargoed to 2027-11-22; `results/m3/osf_registration.json`). Confirmatory stages C1–C3 can be submitted |
 | Report Ch. 1–2 draft to advisor | team | **2026-11-24** | full draft v1 (2026-11-19): `docs/dec4/CMPE295A_Report_Ch1-2_draft_2026-11-19.docx`, built by `docs/dec4/report/build_report.py`; team review, then send |
 | Holdout configs (C1, C2) | Ekant | – | done (`01e4272`); submit after filing |
