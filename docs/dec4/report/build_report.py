@@ -2,12 +2,14 @@
 """Fill the Ch. 1-2 report template (docs/dec4/CMPE295A_Report_Ch1-2_outline_2026-11-09.docx) with the draft text.
 
 Sources, all in this folder: front.md (abstract, glossary), ch1.md, ch2.md, the two architecture figures, and the
-APA reference list in workbook_md/references.md (keys cited as [@key]). Output: the filled .docx. The template's
+APA reference list in references.md (keys cited as [@key]). Output: the filled .docx. The template's
 styles are kept: IndentedParagraph body, Heading2/3, Bullet, tablecaption and FigureCaption (both auto-numbered),
-ReferenceEntry. Fields (table of contents, lists of figures and tables) are updated when the file is opened in Word.
+ReferenceEntry. Fields (table of contents, lists of figures and tables) are updated by export_pdf.sh, which also
+writes the PDF; Word updates them when the .docx is opened.
 
     python3 build_report.py --template ../CMPE295A_Report_Ch1-2_outline_2026-11-09.docx \
-        --refs ../../../../workbook_md/references.md --out ../CMPE295A_Report_Ch1-2_draft_2026-11-19.docx
+        --out ../CMPE295A_Report_Ch1-2_v2_2026-11-30.docx
+    ./export_pdf.sh ../CMPE295A_Report_Ch1-2_v2_2026-11-30.docx ../CMPE295A_Report_Ch1-2_v2_2026-11-30.pdf
 """
 from __future__ import annotations
 
@@ -27,6 +29,12 @@ TEXT_W = 8640                      # DXA: 12240 page - 2160 left - 1440 right
 CITED: dict[str, None] = {}        # keys in order of first citation
 REFS: dict = {}
 SUFFIX: dict[str, str] = {}        # key -> year with a/b suffix
+TITLE = "Where 4-Bit Quantization Breaks Small Tool-Calling Agents, and Which Repairs Fix It"
+AUTHORS = "Yashashav Devalapalli Kamalraj, Ekant Kapgate, Vritika Malhotra"
+FRONT_FILL = {                     # template placeholders on the title and copyright pages
+    "[Your graduation month/year]": "May 2027",
+    "[your graduation year]": "2027",
+}
 
 
 # ---------- inline text -> runs ----------
@@ -189,7 +197,7 @@ def assign_suffixes(keys: list[str]) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--template", required=True)
-    ap.add_argument("--refs", required=True)
+    ap.add_argument("--refs", default=os.path.join(HERE, "references.md"))
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     REFS.update(refmod.load(a.refs))
@@ -244,6 +252,10 @@ def main() -> None:
     for first, last, new in edits:
         s, e = (spans[first][0], spans[last][1]) if first <= last else (spans[first][0], spans[first][0])
         x = x[:s] + new + x[e:]
+    for old, new in FRONT_FILL.items():
+        if old not in x:
+            raise ValueError(f"template placeholder not found: {old}")
+        x = x.replace(old, escape(new))
     if "xmlns:wp=" not in x[:3000]:
         x = x.replace("<w:document ", '<w:document xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" ', 1)
     if "xmlns:r=" not in x[:3000]:
@@ -259,6 +271,12 @@ def main() -> None:
         rels = rels.replace("</Relationships>", f'<Relationship Id="{rid}" Type="http://schemas.openxmlformats.org/'
                             f'officeDocument/2006/relationships/image" Target="media/{name}"/></Relationships>')
     open(rp, "w", encoding="utf-8").write(rels)
+    cp = os.path.join(tmp, "docProps", "core.xml")
+    if os.path.exists(cp):  # the SJSU template ships someone else's title and author
+        core = open(cp, encoding="utf-8").read()
+        for tag, val in (("dc:title", TITLE), ("dc:creator", AUTHORS), ("cp:lastModifiedBy", AUTHORS)):
+            core = re.sub(rf"<{tag}>.*?</{tag}>|<{tag}/>", f"<{tag}>{escape(val)}</{tag}>", core, flags=re.S)
+        open(cp, "w", encoding="utf-8").write(core)
     ct = os.path.join(tmp, "[Content_Types].xml")
     c = open(ct, encoding="utf-8").read()
     if 'Extension="png"' not in c:
