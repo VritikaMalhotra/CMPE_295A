@@ -184,25 +184,31 @@ assumed 4× with a measurement before the scope is filed.
   measured time). Prompt processing is 93% of CPU time. The earlier 3.3× / 4.0× came from the first 8 episodes.
 - **Option C estimate:** `scripts/estimate_c4_cpu.py` → `results/m3/c4_cpu_estimate.json`. It reads only Q4_0 from
   the pilot.
-  - **Inputs:** C2's 4-thread mean episode times (BF16, Q4_0), ÷ 3.12, × 200 episodes per configuration, plus 35 s
-    per block.
-  - **Assumptions:** R1 and both QAD configurations cost what Q4_0 costs. Q8_0 and R2c cost what BF16 costs (upper
-    bound) or what Q4_0 costs (lower bound). LFM2.5-1.2B has no CPU data: its seconds per prompt token are
-    interpolated by size between the two Qwen3 models, times its own C1 prompt tokens per episode.
-  - **Upper bound:** about 342 node-hours: Qwen3-0.6B 63, LFM2.5-1.2B 124, Qwen3-1.7B 155.
-  - **Lower bound:** about 301 node-hours.
-- **Account limit:** `cpuqs` QoS `cpu200` allows 200 CPUs per user, so 3 whole c-nodes at a time. The partition's
-  time limit is 5 days 1 hour: LFM2.5-1.2B (about 124 h) needs one requeue, which reruns the cut block.
+  - **Cost model:** CPU time is 93% prompt processing, so cost follows prompt tokens. From C2, 4-thread seconds per
+    prompt token for BF16 and Q4_0. Each configuration's prompt tokens per episode come from its own C1/C3 CUDA
+    holdout runs. Divide by 3.12, multiply by 200 episodes per configuration, and add 35 s per block.
+  - **R2c:** each step's prompt is processed twice, once by the routing probe and once by the copy that answers
+    (35–56% of steps go to Q8_0). So R2c costs more than BF16: about 1.3× BF16 per episode on Qwen3, and
+    1.4–1.5× on LFM2.5-1.2B.
+  - **Missing measurements:** Q8_0 has no CPU measurement, so it is costed as BF16 (high) or Q4_0 (low).
+    LFM2.5-1.2B has no CPU run, so its per-token cost is interpolated by size between the two Qwen3 models.
+  - **Result:** about **362–382 node-hours**. At the high end: Qwen3-0.6B 71, LFM2.5-1.2B 144, Qwen3-1.7B 167.
+- **Account limit:** `cpuqs` QoS `cpu200` allows 200 CPUs per user, so 3 whole c-nodes (168 CPUs) at a time.
+  - Any other `cpuqs` job on this account using more than 32 CPUs during the run leaves room for only 2 C4 nodes,
+    which pushes the wall time to about 8 days or more. The slot monitor uses 2.
+  - The partition's time limit is 5 days 1 hour. LFM2.5-1.2B (about 136–144 h) needs one requeue, which reruns the
+    cut block.
 - **Split (user decision 2026-11-30):** Qwen3-1.7B runs as two jobs, repetitions 1–5 and 6–10
   (`c4.rep_groups`), on identical c-nodes with 28 threads fixed. Each repetition still runs all 7 configurations
   interleaved on one node; each block records the node and CPU model.
 - **Submission order:** 1.7B (1–5), 1.7B (6–10), LFM2.5-1.2B, then Qwen3-0.6B, which starts when a node frees.
-- **Expected wall time:** about 124–140 h (5.2–5.8 days) once nodes are free, against 136–155 h unsplit. The
-  critical path is one 1.7B half followed by Qwen3-0.6B. LFM2.5-1.2B becomes it if its estimate is more than
-  about 13% low.
-- **Against §5:** option C was estimated at about 3 days on 3 nodes. Measured, it is about 5–6 days, so §5's rule
+- **Expected wall time:** about 147–154 h (6.1–6.4 days) once nodes are free, against 157–167 h unsplit.
+  - **Critical path:** one 1.7B half followed by Qwen3-0.6B.
+  - **LFM2.5-1.2B** is within about 7% of the critical path. Its estimate is interpolated, so it could become the
+    critical path.
+- **Against §5:** option C was estimated at about 3 days on 3 nodes. Measured, it is about 6 days, so §5's rule
   applies: the plan is revisited before filing. It still fits the Dec 10–20 CPU window in §7 if the three nodes
-  start by about Dec 14. **Decision:** Ekant and the advisor (Dec 4).
+  start by about Dec 13. **Decision:** Ekant and the advisor (Dec 4).
 - **To file:** a deviation from "one job per model and backend" (§3.4).
 
 **Resident memory, from the CUDA smoke run (job 177023):**
@@ -222,8 +228,8 @@ assumed 4× with a measurement before the scope is filed.
   repair-vs-Q4_0 ratio.
 - **Disclosure:** ad hoc timing checks during the pilot printed per-configuration prompt and decode rates and
   episode wall times for R1 and Q4_0, on the development tasks. The rates were within 1% of each other on both
-  backends, and the mean episode wall times within 6%. No cost-set data exist. The note is here because claim 1's
-  form (two-sided or one-sided, margin) is still open.
+  backends, and the mean episode wall times within 6%. No cost-set data exist. The note is here because two choices are
+  still open: whether claim 1 is two-sided or one-sided, and the ratio statistic. The ±5% margin is registered.
 
 ## 7. Timeline (after the Dec 3–4 deadlines)
 
@@ -233,7 +239,7 @@ assumed 4× with a measurement before the scope is filed.
 | Dec 8 | Pilot: 1 repetition of Qwen3-0.6B Q4_0 and R1 on CUDA, and on an exclusive CPU node (measures the CPU speedup and checks every metric) |
 | Dec 9 | Confirm option C against the pilot speed and fix the RQ4 claim list; commit this plan; file the OSF update (claims, plus any deviation) |
 | Dec 10–11 | CUDA runs (about 13 h on 2 nodes) |
-| Dec 10–20 | CPU runs (option C: about 3 days on 3 nodes) |
+| Dec 10–20 | CPU runs (option C: about 3 days on 3 nodes; measured about 6 days, see the §6 status) |
 | After the runs | `analysis/rq4_tests.py` on the C4 data, then the H4 results doc |
 
 ## 8. Decisions needed
