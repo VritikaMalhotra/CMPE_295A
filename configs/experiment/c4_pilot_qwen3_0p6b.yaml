@@ -1,0 +1,45 @@
+# @package _global_
+# C4 pilot (plan §7): Q4_0 and R1 on CUDA and CPU, 1 repetition, 20 DEVELOPMENT tasks (not the cost set,
+# not the holdout). Checks every metric and measures the CPU speed for the scope decision. Not confirmatory.
+# Run each backend as its own job: backend=cuda or backend=cpu.
+# Written by scripts/make_c4_configs.py from the registered hold_ref/hold_h1/hold_c3 files; edit that script.
+experiment:
+  name: c4_pilot_qwen3_0p6b
+  model: qwen3-0.6b
+  benchmark: bfcl_multi_turn_base
+  task_ids_file: results/m3/c4_pilot_tasks_dev.json
+  n_tasks: 20
+  thinking: false
+  max_steps_per_turn: 20
+  baselines:
+    - {variant: q4_0, backend: cuda, decoding: {temperature: 0.0, top_k: 1}, seeds: [0]}
+    - {variant: q4_0, backend: cpu, decoding: {temperature: 0.0, top_k: 1}, seeds: [0]}
+  baseline_seeds: [0]
+  repairs:
+    - {repair: r1, variant: q4_0, backend: cuda, constraint: free, decoding: {temperature: 0.0, top_k: 1}, seeds: [0]}
+    - {repair: r1, variant: q4_0, backend: cpu, constraint: free, decoding: {temperature: 0.0, top_k: 1}, seeds: [0]}
+  repair_seeds: [0]
+  decoding: {temperature: 0.7, top_p: 0.8, top_k: 20, min_p: 0.0, n_predict: 4096, cache_prompt: false}
+  server: {ctx: 40960}
+  extra_benchmarks:
+    - {name: bfcl_multi_turn_miss_func}
+    - {name: bfcl_multi_turn_miss_param}
+c4:
+  confirmatory: false
+  registered: null        # not confirmatory: never registered, never pooled with C4
+  reps: 1
+  only_reps: null
+  order_seed: 295
+  idle_s: 30
+  warmup_tokens: 16
+  gres_gpu: gpu:a100:1
+  exclude: cs002          # docs/cluster.md: CUDA context fails on cs002
+  time_cuda: "1-00:00:00"
+  time_cpu: "5-00:00:00"
+  collect: false
+slurm:
+  max_requeue: 5
+models:
+  qwen3-0.6b:
+    hf_repo: Qwen/Qwen3-0.6B
+    files: {q4_0: Qwen3-0.6B-Q4_0-pure.gguf}

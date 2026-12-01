@@ -1,0 +1,47 @@
+# @package _global_
+# Confirmatory C4 (H4/RQ4), CPU, scope option C (plan §5; a deviation filed with the RQ4 claims).
+# 7 configurations x 20 cost-set tasks x 10 repetitions, greedy, one exclusive cpuqs node.
+# Written by scripts/make_c4_configs.py from the registered hold_ref/hold_h1/hold_c3 files; edit that script.
+experiment:
+  name: c4_cpu_qwen3_1p7b
+  model: qwen3-1.7b
+  benchmark: bfcl_multi_turn_base
+  task_ids_file: results/m3/c4_cost_set.json
+  n_tasks: 20
+  thinking: false
+  max_steps_per_turn: 20
+  baselines:
+    - {variant: bf16, backend: cpu, decoding: {temperature: 0.0, top_k: 1}, seeds: [0]}
+    - {variant: q4_0, backend: cpu, decoding: {temperature: 0.0, top_k: 1}, seeds: [0]}
+  baseline_seeds: [0]
+  repairs:
+    - {repair: r1, variant: q4_0, backend: cpu, constraint: free, decoding: {temperature: 0.0, top_k: 1}, seeds: [0]}
+    - {repair: r2, variant: q8_0, backend: cpu, constraint: none, decoding: {temperature: 0.0, top_k: 1}, seeds: [0]}
+    - {repair: r2, variant: r2c_tool, backend: cpu, constraint: none, server: {route: {policy: tool_call, high: q8_0}}, decoding: {temperature: 0.0, top_k: 1}, seeds: [0]}
+    - {repair: r3, variant: r3_qad_kl, backend: cpu, constraint: none, decoding: {temperature: 0.0, top_k: 1}, seeds: [0]}
+    - {repair: r3, variant: r3_qad_klce, backend: cpu, constraint: none, decoding: {temperature: 0.0, top_k: 1}, seeds: [0]}
+  repair_seeds: [0]
+  decoding: {temperature: 0.7, top_p: 0.8, top_k: 20, min_p: 0.0, n_predict: 4096, cache_prompt: false}
+  server: {ctx: 40960}
+  extra_benchmarks:
+    - {name: bfcl_multi_turn_miss_func}
+    - {name: bfcl_multi_turn_miss_param}
+c4:
+  confirmatory: true
+  registered: null        # confirmatory runs refuse to start until this holds the OSF update's filing date
+  reps: 10
+  only_reps: null
+  order_seed: 295
+  idle_s: 30
+  warmup_tokens: 16
+  gres_gpu: gpu:a100:1
+  exclude: cs002          # docs/cluster.md: CUDA context fails on cs002
+  time_cuda: "1-00:00:00"
+  time_cpu: "5-00:00:00"
+  collect: false
+slurm:
+  max_requeue: 5
+models:
+  qwen3-1.7b:
+    hf_repo: Qwen/Qwen3-1.7B
+    files: {bf16: Qwen3-1.7B-BF16.gguf, q4_0: Qwen3-1.7B-Q4_0-pure.gguf, q8_0: Qwen3-1.7B-Q8_0.gguf, r2c_tool: Qwen3-1.7B-Q4_0-pure.gguf, r3_qad_kl: Qwen3-1.7B-R3-QAD-KL-Q4_0-pure.gguf, r3_qad_klce: Qwen3-1.7B-R3-QAD-KLCE-Q4_0-pure.gguf}
