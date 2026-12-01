@@ -14,7 +14,8 @@ servers' memory peaks, stop. Repetition r = 1..R runs every configuration once, 
 random.Random(order_seed + r) gives the sorted configuration labels (plan §3.4).
 
 Layout under <out_root>/<experiment>/<experiment hash>/:
-    specs.jsonl, manifests/, server_logs/, blocks.jsonl (every block start and end, append-only)
+    specs.jsonl, manifests/, server_logs/, block_logs/<job>.jsonl (every block start and end, append-only; one file
+    per job, since jobs on two nodes may share the directory and appends over the shared file system can interleave)
     rep_<r>/order.json                       the repetition's block order
     rep_<r>/episodes/, rep_<r>/steps/        as testbed.run, one folder per repetition (same spec, same run_id)
     rep_<r>/blocks/<block key>.json          block record, written when the block ends; a block is done iff it exists
@@ -149,7 +150,7 @@ def run_block(cfg, c4: dict, group: list, rep: int, index: int, rep_dir: str, ro
     rec = {"rep": rep, "index": index, "block_key": key, "label": label(s0), "model": s0.model,
            "backend": s0.backend, "variants": variants, "node": platform.node(),
            "job": os.environ.get("SLURM_JOB_ID"), "restart": int(os.environ.get("SLURM_RESTART_COUNT") or 0),
-           "cpu_threads": cfg.cpu_threads if s0.backend == "cpu" else None,
+           "cpu_threads": cfg.cpu_threads if s0.backend == "cpu" else None, "cpu_model": _cpu_info(cfg)["model"],
            "file_bytes": sum(os.path.getsize(model_files[v]) for v in variants),
            "start": time.time(), "episodes_run": 0, "episodes_failed": 0, "node_jobs_start": node_jobs()}
     _log_block(root, {**rec, "event": "start"})
@@ -196,7 +197,7 @@ def run_block(cfg, c4: dict, group: list, rep: int, index: int, rep_dir: str, ro
             rec["r2c_counts"] = dict(be.counts)
     rec["end"] = time.time()
     rec["node_jobs_end"] = node_jobs()
-    rec["starts"] = sum(1 for x in _read_jsonl(os.path.join(root, "blocks.jsonl"))   # 1 unless cut and resumed
+    rec["starts"] = sum(1 for x in read_block_logs(root)                             # 1 unless cut and resumed
                         if x.get("event") == "start" and x["rep"] == rep and x["block_key"] == key)
     return rec
 
@@ -227,15 +228,30 @@ def _write_specs(root: str, specs: list) -> None:
     os.replace(p + ".part", p)
 
 
+def read_block_logs(root: str) -> list[dict]:
+    """Every job's block log (and the single blocks.jsonl of runs before 2026-11-30 evening)."""
+    paths = sorted(glob.glob(os.path.join(root, "block_logs", "*.jsonl"))) + [os.path.join(root, "blocks.jsonl")]
+    return [x for p in paths for x in _read_jsonl(p)]
+
+
 def _read_jsonl(path: str) -> list[dict]:
     if not os.path.exists(path):
         return []
+    out = []
     with open(path) as f:
-        return [json.loads(line) for line in f if line.strip()]
+        for line in f:
+            try:
+                out.append(json.loads(line))
+            except ValueError:                          # a line cut by a kill mid-write
+                pass
+    return out
 
 
 def _log_block(root: str, row: dict) -> None:
-    with open(os.path.join(root, "blocks.jsonl"), "a") as f:
+    d = os.path.join(root, "block_logs")
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, f"{os.environ.get('SLURM_JOB_ID') or platform.node() + '-' + str(os.getpid())}.jsonl"),
+              "a") as f:
         f.write(json.dumps(row) + "\n")
 
 
@@ -361,7 +377,14 @@ def pilot_summary(steps: list[dict], mem: list[dict], blocks: list[dict]) -> dic
 
 
 # ---------------------------------------------------------------- Slurm
-def write_slurm(cfg, c4: dict, root: str, exp_name: str, backend: str) -> str:
+def write_slurm(cfg, c4: dict, root: str, exp_name: str, backend: str) -> list[str]:
+    """One job per experiment, or one per entry of ``c4.rep_groups`` (e.g. Qwen3-1.7B on CPU: repetitions 1-5 and
+    6-10 on two identical nodes). Every repetition still runs all configurations, interleaved, on one node."""
+    groups_ = c4.get("rep_groups") or [None]
+    return [_write_one_slurm(cfg, c4, root, exp_name, backend, g) for g in groups_]
+
+
+def _write_one_slurm(cfg, c4: dict, root: str, exp_name: str, backend: str, reps: Optional[list]) -> str:
     sb = cfg.slurm
     cuda = backend == "cuda"
     n = int(c4.get("cpu_threads", 28))
@@ -370,18 +393,22 @@ def write_slurm(cfg, c4: dict, root: str, exp_name: str, backend: str) -> str:
                "CORES=$(lscpu -p=Core,Socket | grep -v '^#' | sort -u | wc -l)\n"
                f'[ "$CORES" -ge {n} ] || {{ echo "$(hostname) has $CORES physical cores, the C4 CPU arm needs {n}"; exit 1; }}')
     extra = f"backend={backend}" if cfg.backend else ""
+    tag = ""
+    if reps:
+        extra += f" 'c4.only_reps=[{','.join(str(int(r)) for r in reps)}]'"
+        tag = f"_reps{min(reps)}-{max(reps)}"
     if cuda:   # all GPUs of the node (no other GPU job fits), the partition's CPU cap, one GPU used
         alloc = [f"#SBATCH --gres={c4.get('gres_gpu', 'gpu:a100:4')}", f"#SBATCH -c {int(c4.get('cpus_cuda', 56))}"]
         visible = ('export CUDA_VISIBLE_DEVICES=${CUDA_VISIBLE_DEVICES%%,*}   '
                    '# one GPU; the node\'s others stay allocated and idle')
     else:
         alloc, visible = ["#SBATCH --exclusive"], ""
-    out = os.path.join(root, f"c4_{backend}.sbatch")
+    out = os.path.join(root, f"c4_{backend}{tag}.sbatch")
     logdir = os.path.join(root, "slurm_logs")
     os.makedirs(logdir, exist_ok=True)
     with open(out, "w") as f:
         f.write(open(os.path.join(REPO, "slurm", "c4.sbatch.tmpl")).read().format(
-            job=f"c4-{exp_name}"[:40], partition=sb.partition_gpu if cuda else sb.get("partition_cpu_long", "cpuqs"),
+            job=f"c4-{exp_name}{tag}"[:40], partition=sb.partition_gpu if cuda else sb.get("partition_cpu_long", "cpuqs"),
             alloc_lines="\n".join(alloc), visible_line=visible,
             exclude_line=f"#SBATCH --exclude={c4['exclude']}" if (cuda and c4.get("exclude")) else "",
             time=c4.get(f"time_{backend}", sb.time), logdir=logdir, repo=REPO,
@@ -428,7 +455,7 @@ def main(cfg: DictConfig) -> None:
         import pandas as pd
         pd.DataFrame(steps).to_parquet(os.path.join(root, "c4_steps.parquet"), index=False)
         reg.atomic_json(os.path.join(root, "c4_memory.json"), mem)
-        summ = pilot_summary(steps, mem, _read_jsonl(os.path.join(root, "blocks.jsonl")))
+        summ = pilot_summary(steps, mem, read_block_logs(root))
         reg.atomic_json(os.path.join(root, "c4_summary.json"), summ)
         print(f"wrote c4_steps.parquet ({len(steps)} steps), c4_memory.json, c4_summary.json in {root}")
         return

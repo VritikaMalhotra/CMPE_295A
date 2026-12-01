@@ -29,6 +29,7 @@ c4:
   registered: null        # not confirmatory: never registered, never pooled with C4
   reps: 1
   only_reps: null
+  rep_groups: null        # one job runs every repetition
   order_seed: 295
   idle_s: 30
   warmup_tokens: 16

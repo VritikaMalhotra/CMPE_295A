@@ -316,9 +316,45 @@ def test_slurm_file_takes_every_gpu_and_uses_one(tmp_path, monkeypatch):
                             "slurm": {"partition_gpu": "gpuqs", "partition_cpu_long": "cpuqs", "time": "1:00:00",
                                       "account": "coe", "max_requeue": 5}})
     c4 = {"gres_gpu": "gpu:a100:4", "cpus_cuda": 56, "exclude": "cs002"}
-    cu = open(cost_run.write_slurm(cfg, c4, str(tmp_path), "c4_x", "cuda")).read()
+    cu = open(cost_run.write_slurm(cfg, c4, str(tmp_path), "c4_x", "cuda")[0]).read()
     assert "--gres=gpu:a100:4" in cu and "#SBATCH -c 56" in cu and "#SBATCH --exclusive" not in cu
     assert "CUDA_VISIBLE_DEVICES=${CUDA_VISIBLE_DEVICES%%,*}" in cu and "--exclude=cs002" in cu
-    cp = open(cost_run.write_slurm(cfg, c4, str(tmp_path), "c4_x", "cpu")).read()
+    cp = open(cost_run.write_slurm(cfg, c4, str(tmp_path), "c4_x", "cpu")[0]).read()
     sb = "\n".join(l for l in cp.splitlines() if l.startswith("#SBATCH"))
     assert "--exclusive" in sb and "gres" not in sb and "--exclude" not in sb and "TESTBED_CPU_THREADS=28" in cp
+
+
+def test_rep_groups_write_one_job_per_group(tmp_path):
+    cfg = OmegaConf.create({"backend": None, "submit": False, "paths": {"out_root": str(tmp_path)},
+                            "slurm": {"partition_gpu": "gpuqs", "partition_cpu_long": "cpuqs", "time": "1:00:00",
+                                      "account": "coe", "max_requeue": 5}})
+    c4 = {"rep_groups": [[1, 2, 3, 4, 5], [6, 7, 8, 9, 10]], "cpu_threads": 28}
+    paths = cost_run.write_slurm(cfg, c4, str(tmp_path), "c4_cpu_qwen3_1p7b", "cpu")
+    assert [os.path.basename(p) for p in paths] == ["c4_cpu_reps1-5.sbatch", "c4_cpu_reps6-10.sbatch"]
+    a, b = (open(p).read() for p in paths)
+    assert "'c4.only_reps=[1,2,3,4,5]'" in a and "'c4.only_reps=[6,7,8,9,10]'" in b
+    assert "-J c4-c4_cpu_qwen3_1p7b_reps1-5" in a
+    split = OmegaConf.load(os.path.join(REPO, "configs", "experiment", "c4_cpu_qwen3_1p7b.yaml")).c4.rep_groups
+    assert [list(g) for g in split] == [[1, 2, 3, 4, 5], [6, 7, 8, 9, 10]]
+    assert OmegaConf.load(os.path.join(REPO, "configs", "experiment", "c4_cpu_qwen3_0p6b.yaml")).c4.rep_groups is None
+
+
+def test_two_jobs_share_a_directory(fakes, tmp_path, monkeypatch):
+    """Repetition groups on two nodes: each job logs to its own file; a cut line does not break the reader."""
+    cfg = OmegaConf.create({"cpu_threads": None})
+    c4 = {"order_seed": 295, "idle_s": 0}
+    specs, root = _specs(), str(tmp_path / "run")
+    os.makedirs(root)
+    monkeypatch.setenv("SLURM_JOB_ID", "101")
+    assert cost_run.run_blocks(cfg, c4, root, specs, _tasks(), _files(tmp_path), BINS, [1]) == len(ENTRIES)
+    monkeypatch.setenv("SLURM_JOB_ID", "102")
+    assert cost_run.run_blocks(cfg, c4, root, specs, _tasks(), _files(tmp_path), BINS, [2]) == len(ENTRIES)
+    logs = sorted(os.listdir(os.path.join(root, "block_logs")))
+    assert logs == ["101.jsonl", "102.jsonl"]
+    with open(os.path.join(root, "block_logs", "101.jsonl"), "a") as f:
+        f.write('{"event": "start", "rep": 1, "bl')            # killed mid-write
+    rows = cost_run.read_block_logs(root)
+    assert sum(1 for r in rows if r["event"] == "end") == 2 * len(ENTRIES)
+    steps, _ = cost_run.collect(root, specs)
+    import pandas as pd
+    assert set(pd.DataFrame(steps).rep) == {1, 2}

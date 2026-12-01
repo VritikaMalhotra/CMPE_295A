@@ -1,6 +1,6 @@
 # @package _global_
 # Confirmatory C4 (H4/RQ4), CPU, scope option C (plan §5; a deviation filed with the RQ4 claims).
-# 7 configurations x 20 cost-set tasks x 10 repetitions, greedy, one exclusive cpuqs node.
+# 7 configurations x 20 cost-set tasks x 10 repetitions, greedy, one exclusive cpuqs node per repetition group.
 # Written by scripts/make_c4_configs.py from the registered hold_ref/hold_h1/hold_c3 files; edit that script.
 experiment:
   name: c4_cpu_qwen3_1p7b
@@ -31,6 +31,7 @@ c4:
   registered: null        # confirmatory runs refuse to start until this holds the OSF update's filing date
   reps: 10
   only_reps: null
+  rep_groups: [[1, 2, 3, 4, 5], [6, 7, 8, 9, 10]]   # one job per group, on identical nodes
   order_seed: 295
   idle_s: 30
   warmup_tokens: 16

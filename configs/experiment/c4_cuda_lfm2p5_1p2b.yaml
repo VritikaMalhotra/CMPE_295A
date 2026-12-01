@@ -37,6 +37,7 @@ c4:
   registered: null        # confirmatory runs refuse to start until this holds the OSF update's filing date
   reps: 10
   only_reps: null
+  rep_groups: null        # one job runs every repetition
   order_seed: 295
   idle_s: 30
   warmup_tokens: 16

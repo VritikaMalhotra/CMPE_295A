@@ -175,6 +175,19 @@ assumed 4× with a measurement before the scope is filed.
   `multi_turn_base_88` took 4 steps on 8 threads and 12 on 28. The job stops on a node with fewer cores, and the
   manifest records the CPU model.
 
+**CPU timing from the pilot and the split (2026-11-30).**
+- **Measured speed:** on a whole c-node (28 threads), prompt processing ran 3.3× and decoding 4.0× the speed of the
+  4-thread C2 runs (per step: pilot 177044 vs C2 `hold_cpu_qwen3_0p6b`). Prompt processing is about 90% of CPU time.
+- **Option C estimate:** about 320 node-hours. Qwen3-0.6B about 61, LFM2.5-1.2B about 109 (no CPU data;
+  interpolated), Qwen3-1.7B about 150.
+- **Account limit:** `cpuqs` QoS `cpu200` allows 200 CPUs per user, so 3 whole c-nodes at a time.
+- **Split (user decision 2026-11-30):** Qwen3-1.7B runs as two jobs, repetitions 1–5 and 6–10
+  (`c4.rep_groups`), on identical c-nodes with 28 threads fixed. Each repetition still runs all 7 configurations
+  interleaved on one node; each block records the node and CPU model.
+- **Submission order:** 1.7B (1–5), 1.7B (6–10), LFM2.5-1.2B, then Qwen3-0.6B, which starts when a node frees.
+- **Expected wall time:** about 136 h (5.7 days), against about 150 h unsplit.
+- **To file:** a deviation from "one job per model and backend" (§3.4).
+
 **Resident memory, from the CUDA smoke run (job 177023):**
 - **What NVML counts:** per-process GPU memory is the whole server: weights, the KV cache at context 40,960, and
   compute buffers.

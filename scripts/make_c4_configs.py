@@ -23,6 +23,8 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EXP = os.path.join(REPO, "configs", "experiment")
 SLUGS = ["qwen3_0p6b", "qwen3_1p7b", "lfm2p5_1p2b", "qwen3_4b", "smollm3_3b", "lfm2p5_2p6b"]
 CORE = SLUGS[:3]
+# CPU arm, Qwen3-1.7B (about 150 node-hours, the longest job): repetitions on two identical c-nodes (user, 2026-11-30)
+SPLIT = {"qwen3_1p7b": [[1, 2, 3, 4, 5], [6, 7, 8, 9, 10]]}
 GREEDY = {"temperature": 0.0, "top_k": 1}
 FORMATS = ["bf16", "q4_0", "q4_k_m", "iq4_xs"]
 R2C = {"route": {"policy": "tool_call", "high": "q8_0"}}
@@ -69,7 +71,8 @@ def source(slug: str) -> dict:
 
 
 def render(name: str, slug: str, backend: str, formats: list[str], repairs: list, tasks_file: str, reps: int,
-           confirmatory: bool, header: list[str], src: dict, backends: tuple[str, ...] | None = None) -> str:
+           confirmatory: bool, header: list[str], src: dict, backends: tuple[str, ...] | None = None,
+           rep_groups: list | None = None) -> str:
     backends = backends or (backend,)
     used = set(formats) | {r[1] for r in repairs} | ({"q8_0"} if any(r[3] for r in repairs) else set())
     files = {k: v for k, v in src["files"].items() if k in used}
@@ -94,7 +97,9 @@ def render(name: str, slug: str, backend: str, formats: list[str], repairs: list
               f"  confirmatory: {flow(confirmatory)}",
               "  registered: null        # confirmatory runs refuse to start until this holds the OSF update's filing date"
               if confirmatory else "  registered: null        # not confirmatory: never registered, never pooled with C4",
-              f"  reps: {reps}", "  only_reps: null", "  order_seed: 295", "  idle_s: 30", "  warmup_tokens: 16",
+              f"  reps: {reps}", "  only_reps: null",
+              f"  rep_groups: {flow(rep_groups)}   # one job per group, on identical nodes" if rep_groups
+              else "  rep_groups: null        # one job runs every repetition", "  order_seed: 295", "  idle_s: 30", "  warmup_tokens: 16",
               "  gres_gpu: gpu:a100:4     # all GPUs of the node, one used (no exclusive nodes on gpuqs: 56-CPU cap)",
               "  cpus_cuda: 56",
               "  cpu_threads: 28          # all physical cores of a cpuqs c-node (2 x 14), fixed so outputs match across nodes",
@@ -122,7 +127,9 @@ def build() -> dict[str, str]:
             out[f"c4_cpu_{slug}.yaml"] = render(
                 f"c4_cpu_{slug}", slug, "cpu", CPU_FORMATS, CPU_REPAIRS, COST_SET, 10, True,
                 ["Confirmatory C4 (H4/RQ4), CPU, scope option C (plan §5; a deviation filed with the RQ4 claims).",
-                 "7 configurations x 20 cost-set tasks x 10 repetitions, greedy, one exclusive cpuqs node."], src)
+                 "7 configurations x 20 cost-set tasks x 10 repetitions, greedy, one exclusive cpuqs node"
+                 + (" per repetition group." if slug in SPLIT else ".")], src,
+                rep_groups=SPLIT.get(slug))
     src = source("qwen3_0p6b")
     out["c4_pilot_qwen3_0p6b.yaml"] = render(
         "c4_pilot_qwen3_0p6b", "qwen3_0p6b", "cuda", ["q4_0"], [CUDA_REPAIRS[0]], PILOT_TASKS, 1, False,
