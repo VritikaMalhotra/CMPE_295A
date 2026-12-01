@@ -45,7 +45,7 @@ Speakers cite no result numbers; they point at the line on screen. Every number 
 
 If a live shot fails, rerun it without `--live`: the offline output comes from the committed files.
 
-**10-minute cut** (agenda item 2 gives the live demo 10 minutes): each contribution segment becomes one sentence
+**10-minute cut** (if the meeting runs short; the agenda's run of show gives the demo 15 minutes: the full track plus 2 minutes of questions): each contribution segment becomes one sentence
 (0:15), shot 4 is skipped (shot 5 shows the same episode's steps), and shots 8 and 9 take 1:00 each.
 
 ### What to say

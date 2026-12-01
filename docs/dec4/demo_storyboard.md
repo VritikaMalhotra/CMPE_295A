@@ -48,7 +48,7 @@ agreement study are the remaining M3 item; they move to <date>." Don't show a κ
 ## Checklist
 
 - [ ] Format decided: live in the Dec 4 meeting, or recorded Dec 3 (ask Bertin, or decide as a team by Wed Dec 2).
-      If live: the full track (about 13 min) or the 10-minute cut, to match agenda item 2
+      If live: the full track (about 13 min, in the agenda's 15-minute slot), or the 10-minute cut if the meeting runs short
 - [x] `demo.py` prints shots 2–9b (offline) and 3–5 (`--live`) without errors, with this Mac's `python3`
       (2026-11-30, rerun after the shot 3 and 9b changes)
 - [x] Shot 3 `--live`: shows the demo model's submissions from both shares and the reruns (it showed only the last
