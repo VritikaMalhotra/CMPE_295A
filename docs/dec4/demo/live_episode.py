@@ -285,8 +285,15 @@ def main() -> None:
     a = ap.parse_args()
     if a.replay:
         replay(a.replay)
-    else:
+        return
+    try:
         live(a)
+    except (ImportError, FileNotFoundError, RuntimeError, TimeoutError) as e:
+        # on screen during the demo: one readable line and the fallback, not a traceback
+        print(f"\n  live run unavailable: {type(e).__name__}: {short(e, 90)}", file=sys.stderr)
+        print("  setup: RUNBOOK 'Live-run setup' (.venv/bin/python, llama-server, model files); fallback now:\n"
+              "  python3 docs/dec4/demo/live_episode.py --replay docs/dec4/demo/live_rehearsal.jsonl", file=sys.stderr)
+        sys.exit(1)
 
 
 if __name__ == "__main__":
