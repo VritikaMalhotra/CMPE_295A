@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
 """Dec 4 demo: print what each shot of docs/dec4/demo_storyboard.md puts on screen.
 
-Every number comes from a committed JSON file or is read live from a run directory on the cluster; nothing is
-typed in. Run from the repository root:
+Every number comes from a committed file or is read live from a run directory on the cluster; nothing is typed
+in. Run from the repository root:
 
     python3 docs/dec4/demo/demo.py 2          # one shot
-    python3 docs/dec4/demo/demo.py all        # shots 2-9b in order (offline parts only, no ssh)
-    python3 docs/dec4/demo/demo.py 4 --live   # shot 4 reads the step log over `ssh hpc` (needs the VPN)
+    python3 docs/dec4/demo/demo.py all        # shots 2-9b in order, offline (no ssh)
+    python3 docs/dec4/demo/demo.py 5 --live   # shots 3-5 read the cluster over `ssh hpc` instead (needs the VPN)
 
-Shots 1, 6 and 10 are frames or depend on the codebook study; see the storyboard. Shot 9b (C4 cost-run pilot)
-shows pooled or Q4_0-only timing, metric coverage and the CPU estimate, never a repair-vs-Q4_0 comparison.
+Offline, shots 3-5 read docs/dec4/demo/recorded/: the two step logs of the worked example's episode and the
+submission-log lines for Qwen3-0.6B, copied read-only from the cluster on 2026-11-30. The live run of the same
+episode on this laptop is docs/dec4/demo/live_episode.py (shot 4 in the talk track). Shots 1 and 10 are frames.
+Shot 9b (C4 cost-run pilot) shows pooled or Q4_0-only timing, metric coverage and the CPU estimate, never a
+repair-vs-Q4_0 comparison.
 """
 from __future__ import annotations
 
@@ -24,6 +27,8 @@ import textwrap
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 sys.path.insert(0, ROOT)
 R = lambda *p: os.path.join(ROOT, *p)
+REC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "recorded")   # read-only copies from the cluster
+SUBMISSIONS = "/scratch/cmpe295-bertin/runs/holdout_submissions.txt"
 load = lambda *p: json.load(open(R(*p)))
 
 MODELS = ["qwen3-0.6b", "qwen3-1.7b", "qwen3-4b", "smollm3-3b", "lfm2.5-1.2b", "lfm2.5-2.6b"]
@@ -89,25 +94,29 @@ def shot3(a) -> None:
     for k, v in list({k: v for k, v in s7.items() if not isinstance(v, (dict, list))}.items())[:8]:
         print(f"    {k:28s} {short(v, 70)}")
     print("\n  confirmatory submission: scripts/submit_holdout.sh (stages C1 refs -> C1 4-bit -> C2 CPU, C3 repairs)")
+    # no squeue: it would show unrelated jobs on screen. The log holds every experiment once per account's share,
+    # then the reruns; show the demo model's lines from every share, so the split is visible.
+    slug = DEMO_EXPERIMENT.split("_", 2)[2]
     if a.live:
-        # no squeue: it would show unrelated jobs on screen. The log holds every experiment once per account's
-        # share, then the reruns; show the demo model's lines from every share, so the split is visible.
-        lines = [ln for ln in ssh("cat /scratch/cmpe295-bertin/runs/holdout_submissions.txt 2>/dev/null").splitlines()
-                 if ln.strip()]
-        if not lines:
-            print("    (submission log not found)")
-        slug = DEMO_EXPERIMENT.split("_", 2)[2]
-        print(f"    holdout_submissions.txt: {len(lines)} submissions; those for {slug} (all stages, every share, reruns):")
-        for ln in lines:
-            ts, exp, h, *rest = ln.split(" ", 3) + [""]
-            if not exp.endswith(slug):
-                continue
-            f = dict(x.split("=", 1) for x in rest[0].split(" (", 1)[0].split() if "=" in x)
-            dep = f.get("dep", "none")
-            after = "no dependency" if dep == "none" else f"after {len(dep.split(':'))} jobs"
-            note = " (" + rest[0].split(" (", 1)[1] if " (" in rest[0] else ""
-            job = f"array={f['array']}" if "array" in f else f"report={f.get('report', '-')}"
-            print(f"    {ts[:19]}  {exp:22s} {h}  {job:13s} {after}{note}")
+        lines = [ln for ln in ssh(f"cat {SUBMISSIONS} 2>/dev/null").splitlines() if ln.strip()]
+        src = f"holdout_submissions.txt (read now over ssh): {len(lines)} submissions; those for {slug}"
+    else:
+        raw = open(os.path.join(REC, f"holdout_submissions_{slug}.txt")).read().splitlines()
+        lines = [ln for ln in raw if ln.strip() and not ln.startswith("#")]
+        src = f"holdout_submissions.txt (recorded copy, docs/dec4/demo/recorded/): the lines for {slug}"
+    if not lines:
+        print("    (submission log not found)")
+    print(f"    {src}, all stages, every share, reruns:")
+    for ln in lines:
+        ts, exp, h, *rest = ln.split(" ", 3) + [""]
+        if not exp.endswith(slug):
+            continue
+        f = dict(x.split("=", 1) for x in rest[0].split(" (", 1)[0].split() if "=" in x)
+        dep = f.get("dep", "none")
+        after = "no dependency" if dep == "none" else f"after {len(dep.split(':'))} jobs"
+        note = " (" + rest[0].split(" (", 1)[1] if " (" in rest[0] else ""
+        job = f"array={f['array']}" if "array" in f else f"report={f.get('report', '-')}"
+        print(f"    {ts[:19]}  {exp:22s} {h}  {job:13s} {after}{note}")
 
 
 # ---------------------------------------------------------------- shots 4 and 5: one episode
@@ -116,37 +125,35 @@ def _example():
     return we, we["domains"][DEMO_DOMAIN]
 
 
+def _records(we, ex, side: str, live: bool) -> list[dict]:
+    """Step records of one side of the worked example: the cluster's step log over ssh (--live), else its
+    recorded copy in docs/dec4/demo/recorded/."""
+    d, run = (we["ref_dir"], ex["ref_run"]) if side == "ref" else (we["cell_dir"], ex["cell_run"])
+    text = ssh(f"cat {d}/steps/{run}.jsonl") if live else open(os.path.join(REC, f"{run}.jsonl")).read()
+    return [json.loads(ln) for ln in text.splitlines() if ln.strip()]
+
+
 def shot4(a) -> None:
     we, ex = _example()
     run, d = ex["ref_run"], we["ref_dir"]
     head(f"Shot 4 · every step is recorded: {we['ref_label']} episode {run}, task {ex['task']}")
-    if a.live:
-        out = ssh(f"cat {d}/steps/{run}.jsonl")
-        steps = [json.loads(ln) for ln in out.splitlines() if ln.strip()]
-        print(f"  {d}/steps/{run}.jsonl  ({len(steps)} step records)")
-        for s in steps[:3]:
-            print(f"\n  turn {s['turn']} step {s['step']}  label={s['failure_class']}  prompt_sha256={s['prompt_sha256'][:16]}…")
-            print(f"    raw output   {short(s['raw_text'])}")
-            print(f"    parsed call  {short(s['decoded_calls'])}")
-            print(f"    executed     {short(s['execution_results'])}")
-            print(f"    tokens {s['prompt_tokens']} in / {s['completion_tokens']} out · ttft {s['ttft_ms']:.0f} ms · "
-                  f"decode {s['decode_ms']:.0f} ms · {s['variant']}/{s['backend']}")
-    else:
-        print("  (offline: from the worked-example file; add --live to read the step log on the cluster)")
-        for s in ex["ref"]["steps"][:3]:
-            print(f"  turn {s['turn']} step {s['step']}  label={s['label']}")
-            print(f"    raw output   {short(s['output'])}")
-            print(f"    parsed call  {short(s.get('calls'))}")
+    steps = _records(we, ex, "ref", a.live)
+    src = "read now over ssh" if a.live else "recorded copy: docs/dec4/demo/recorded/"
+    print(f"  {d.split('/runs/', 1)[-1]}/steps/{run}.jsonl  ({len(steps)} step records; {src})")
+    for s in steps[:3]:
+        print(f"\n  turn {s['turn']} step {s['step']}  label={s['failure_class']}  prompt_sha256={s['prompt_sha256'][:16]}…")
+        print(f"    raw output   {short(s['raw_text'])}")
+        print(f"    parsed call  {short(s['decoded_calls'])}")
+        print(f"    executed     {short(s['execution_results'])}")
+        print(f"    tokens {s['prompt_tokens']} in / {s['completion_tokens']} out · ttft {s['ttft_ms']:.0f} ms · "
+              f"decode {s['decode_ms']:.0f} ms · {s['variant']}/{s['backend']}")
 
 
 def _steps(we, ex, side: str, live: bool) -> list[dict]:
-    """Steps of one side of the worked example. The JSON keeps only the first steps; --live reads the full log."""
-    if not live:
-        return ex[side]["steps"]
-    d, run = (we["ref_dir"], ex["ref_run"]) if side == "ref" else (we["cell_dir"], ex["cell_run"])
-    rows = [json.loads(ln) for ln in ssh(f"cat {d}/steps/{run}.jsonl").splitlines() if ln.strip()]
+    """Every step of one side of the worked example (the cluster's run)."""
     return [{"turn": r["turn"], "step": r["step"], "label": r["failure_class"], "output": r["raw_text"],
-             "calls": r["decoded_calls"], "results": r["execution_results"]} for r in rows]
+             "calls": r["decoded_calls"], "results": r["execution_results"]}
+            for r in _records(we, ex, side, live)]
 
 
 def _fn(calls) -> list[str]:
@@ -170,15 +177,43 @@ def shot5(a) -> None:
         lt = lambda x: f"{x['label']:24s} {short(x.get('calls'), 34):36s}" if x else f"{'(no step)':61s}"
         t = r or c
         print(f"{'  ' if same else '>>'} t{t['turn']}s{t['step']}  {lt(r)} | {lt(c)}")
-    if first is None and len(rs) < max(ref["n_steps"], cell["n_steps"]):
-        print(f"\n  the file keeps the first {len(rs)} steps; the runs part later. Run with --live for the full logs.")
-    elif first is not None:
+    if first is not None:
         r = rs[first] if first < len(rs) else None
         c = cs[first] if first < len(cs) else None
         print(f"\n  first step where the label or the called function differs: #{first}")
         print(f"    {we['ref_label']:10s} {short(r['output'], 150) if r else '(no step)'}")
         print(f"    {we['cell_label']:10s} {short(c['output'], 150) if c else '(no step)'}")
-    print("\n  (development runs, seeds 1-4; the example is chosen by the worked-example tool, not by hand)")
+    src = "read now over ssh" if a.live else "recorded copies in docs/dec4/demo/recorded/"
+    print(f"\n  (cluster runs on CUDA, {src}; development runs, seeds 1-4; the example is chosen by the"
+          "\n  worked-example tool, not by hand)")
+
+
+# ---------------------------------------------------------------- shot 6: failure classes
+def shot6(a) -> None:
+    """The classes and rules as written in the codebook (parsed from docs/codebook_v0.md, not typed here), the
+    labels of the worked example's two cluster runs, and where the agreement study stands (no kappa is shown)."""
+    head("Shot 6 · one failure class per step: codebook v0 (docs/codebook_v0.md), rules in testbed/classifier.py")
+    rows = []
+    for ln in open(R("docs/codebook_v0.md")):
+        m = re.match(r"\|\s*(\d+)\s*\|\s*`(\w+)`\s*\|\s*(yes|no)\s*\|\s*(.+?)\s*\|", ln)
+        if m:
+            rows.append(m.groups())
+    print(f"  {'#':>2s}  {'class':28s} {'failure':8s} decision rule (first match wins)")
+    for n, c, f, rule_ in rows:
+        print(f"  {n:>2s}  {c:28s} {f:8s} {short(re.sub(r'`', '', rule_), 76)}")
+    added = re.findall(r"^### `(\w+)`: (.+)$", open(R("docs/codebook_v0.md")).read(), re.M)
+    for c, what in added:
+        print(f"  {'+':>2s}  {c:28s} {'yes':8s} {short(what, 76)} (decisions 3a/3b)")
+    we, ex = _example()
+    print("\n  labels of the worked example's steps (cluster runs, shot 5):")
+    for side, lab in (("ref", we["ref_label"]), ("cell", we["cell_label"])):
+        steps = _records(we, ex, side, a.live)
+        counts = {}
+        for s in steps:
+            counts[s["failure_class"]] = counts.get(s["failure_class"], 0) + 1
+        print(f"    {lab:10s} " + ", ".join(f"{k} {v}" for k, v in counts.items()))
+    print("\n  agreement between two people (kappa): codebook v1 and the 300-step labelling study are in progress"
+          "\n  (Vritika, Ekant); a kappa is shown only once two people have labelled the steps.")
 
 
 # ---------------------------------------------------------------- shot 7: damage map
@@ -293,7 +328,7 @@ def shot9b(a) -> None:
     for m in est["low"]["node_hours"]:
         print(f"    {m:16s} {est['low']['node_hours'][m]:6.0f} {est['high']['node_hours'][m]:6.0f}")
     print(f"    (low: Q8_0, which has no CPU measurement, costed as {est['low']['q8_0_cost_as']}; high: as "
-          f"{est['high']['q8_0_cost_as']}. LFM2.5-1.2B has no CPU run: seconds per prompt token "
+          f"{est['high']['q8_0_cost_as']}.\n     LFM2.5-1.2B has no CPU run: seconds per prompt token "
           f"{A['lfm2p5_1p2b'].split('k ', 1)[-1]})")
     for k, what in (("split_1p7b", "Qwen3-1.7B split over two nodes"), ("unsplit", "one job per model")):
         lo, hi = est["low"]["wall_hours"][k], est["high"]["wall_hours"][k]
@@ -302,14 +337,14 @@ def shot9b(a) -> None:
           "\n  measured only on the cost set.")
 
 
-SHOTS = {"2": shot2, "3": shot3, "4": shot4, "5": shot5, "7": shot7, "8": shot8, "9": shot9, "9b": shot9b}
+SHOTS = {"2": shot2, "3": shot3, "4": shot4, "5": shot5, "6": shot6, "7": shot7, "8": shot8, "9": shot9, "9b": shot9b}
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("shot", choices=list(SHOTS) + ["all"])
-    ap.add_argument("--live", action="store_true", help="read from the cluster over ssh (shots 3, 4, 5); "
-                                                          "other shots ignore it")
+    ap.add_argument("--live", action="store_true", help="read from the cluster over ssh (shots 3-6), not the "
+                                                          "recorded copies; other shots ignore it")
     ap.add_argument("--open", action="store_true", help="open the figure (shot 7)")
     a = ap.parse_args()
     for k in (SHOTS if a.shot == "all" else [a.shot]):

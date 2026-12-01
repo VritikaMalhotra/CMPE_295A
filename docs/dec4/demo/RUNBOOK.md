@@ -1,7 +1,9 @@
 # Dec 4 demo: runbook
 
-Storyboard: `docs/dec4/demo_storyboard.md`. Shot script: `docs/dec4/demo/demo.py`. Frames:
-`docs/dec4/demo/frames/shot01_title.png`, `shot10_closing.png` (rebuild with `make_frames.py`).
+Storyboard: `docs/dec4/demo_storyboard.md`. Shot script: `docs/dec4/demo/demo.py`. Live run (shot 4):
+`docs/dec4/demo/live_episode.py`, with the rehearsal recording `live_rehearsal.jsonl` as its fallback. Laptop check:
+`docs/dec4/demo/preflight.sh`. Read-only copies of the cluster files that shots 3–6 show: `docs/dec4/demo/recorded/`.
+Frames: `docs/dec4/demo/frames/shot01_title.png`, `shot10_closing.png` (rebuild with `make_frames.py`).
 
 Canvas "Demonstrate Early Prototype to Advisor" (assignment 7852164, group). The prototype should demonstrate:
 (1) core project functionality; (2) a basis for the broadening of functionality in CMPE 295B; (3) the integration
@@ -9,15 +11,31 @@ of work from each team member; (4) the contribution of each team member to the e
 
 ## Before (30 min)
 
-1. VPN on; `ssh hpc true` works (shots 3–5 read the cluster with `--live`).
-2. Fresh clone at the branch being shown, or `git pull`; from the repository root run
-   `python3 docs/dec4/demo/demo.py all`. It must finish without errors. This Mac has `python3` (3.10, with
-   PyYAML), not `python`; no virtual environment is needed for the demo. On another laptop, any `python3` with
-   PyYAML works: it is the only import outside the standard library and the repository (shots 2 and 9b).
-3. Dry-run the live shots: `python3 docs/dec4/demo/demo.py 3 --live`, `4 --live`, `5 --live`.
-4. Terminal: dark theme, font ≥ 16 pt, 1920×1080 window, prompt without home-directory paths
-   (`export PS1='$ '`). Close other windows and notifications (Do Not Disturb on).
-5. Nothing secret on screen: no tokens, no `~/.ssh`, no browser tabs with mail.
+1. On the presenting laptop, from the repository root: `bash docs/dec4/demo/preflight.sh --run`. Every line
+   must read `ok` and the last line `ready`. It runs the live episode once (about 25 s); its verdicts must read
+   BF16 pass, Q4_0 fail, as in the rehearsal. A `--` line is optional: the VPN is needed only for the `--live`
+   variants of shots 3–6, which read the cluster instead of the recorded copies.
+2. Fresh clone at the branch being shown, or `git pull`. This Mac has `python3` (3.10, with PyYAML), not `python`;
+   `demo.py` and the replay need nothing else. The live run needs the setup below.
+3. Terminal: dark theme, font ≥ 16 pt, 1920×1080 window, at least 135 columns (`tput cols`; the widest line
+   printed is 134), prompt without home-directory paths (`export PS1='$ '`). Close other windows and
+   notifications (Do Not Disturb on).
+4. Nothing secret on screen: no tokens, no `~/.ssh`, no browser tabs with mail.
+5. Don't run `brew upgrade` before the demo: a different llama.cpp build can change the live run's tokens
+   (`preflight.sh` says so if the build differs from the rehearsal's).
+
+**Live-run setup (once per laptop; this Mac was set up 2026-11-30).**
+- `bash scripts/setup_env.sh`: the repository's Python 3.12 environment in `.venv`, with bfcl-eval (needs the
+  network, about a minute).
+- llama-server: `brew install llama.cpp` (the rehearsal used build 10621, commit `c1d0e7a00`, Metal).
+- The two model files and their checksums from the cluster (VPN on), into `~/models/gguf/cmpe295` or
+  `$TESTBED_MODELS`:
+  ```sh
+  mkdir -p ~/models/gguf/cmpe295 && cd ~/models/gguf/cmpe295
+  M=hpc:/scratch/cmpe295-bertin/models
+  scp $M/Qwen3-0.6B-BF16.gguf $M/Qwen3-0.6B-BF16.gguf.sha256 $M/Qwen3-0.6B-Q4_0-pure.gguf $M/Qwen3-0.6B-Q4_0-pure.gguf.sha256 .
+  ```
+  The live run checks each file's SHA-256 against the cluster's `.sha256` and prints the result.
 
 ## Talk track (about 13 min; a 15-min live slot leaves about 2 min for questions)
 
@@ -31,11 +49,11 @@ Speakers cite no result numbers; they point at the line on screen. Every number 
 | 0:30 | 0:45 | Contribution: Yashashav | Yashashav | camera, or the storyboard's "Built by" column | — |
 | 1:15 | 1:00 | Shot 2, config → registry → hash | Yashashav | terminal | `python3 docs/dec4/demo/demo.py 2` |
 | 2:15 | 0:45 | Contribution: Ekant | Ekant | camera, or the storyboard's "Built by" column | — |
-| 3:00 | 1:00 | Shot 3, Slurm arrays and requeue | Ekant | terminal | `python3 docs/dec4/demo/demo.py 3 --live` |
-| 4:00 | 1:00 | Shot 4, one step record | Ekant | terminal | `python3 docs/dec4/demo/demo.py 4 --live` |
-| 5:00 | 1:00 | Shot 5, BF16 vs Q4_0 | Ekant | terminal | `python3 docs/dec4/demo/demo.py 5 --live` |
+| 3:00 | 1:00 | Shot 3, Slurm arrays and requeue | Ekant | terminal | `python3 docs/dec4/demo/demo.py 3` |
+| 4:00 | 1:15 | Shot 4, one episode live on this laptop, BF16 then Q4_0 | Ekant | terminal | `.venv/bin/python docs/dec4/demo/live_episode.py` |
+| 5:15 | 0:45 | Shot 5, the same specs as measured on the cluster | Ekant | terminal | `python3 docs/dec4/demo/demo.py 5` |
 | 6:00 | 0:45 | Contribution: Vritika | Vritika | camera, or the storyboard's "Built by" column | — |
-| 6:45 | 1:00 | Shot 6, failure classes | Vritika | `docs/codebook_v0.md` and the κ report, or the fallback line (storyboard) | — |
+| 6:45 | 1:00 | Shot 6, failure classes | Vritika | terminal, then the κ report if it exists (storyboard) † | `python3 docs/dec4/demo/demo.py 6` |
 | 7:45 | 1:00 | Shot 7, damage map | Vritika | terminal, then the figure | `python3 docs/dec4/demo/demo.py 7 --open` |
 | 8:45 | 1:15 | Shot 8, formats and repairs | Yashashav | terminal | `python3 docs/dec4/demo/demo.py 8` |
 | 10:00 | 1:15 | Shot 9, registered tests | Ekant | terminal | `python3 docs/dec4/demo/demo.py 9` |
@@ -43,10 +61,16 @@ Speakers cite no result numbers; they point at the line on screen. Every number 
 | 12:30 | 0:30 | Shot 10, closing | all | `frames/shot10_closing.png` | — |
 | 13:00 | | End (live: questions) | | | |
 
-If a live shot fails, rerun it without `--live`: the offline output comes from the committed files.
+**If something fails:**
+- Shot 4's live run: `python3 docs/dec4/demo/live_episode.py --replay docs/dec4/demo/live_rehearsal.jsonl` prints
+  the rehearsal run of 2026-11-30 with the same layout. Its header says REPLAY; say so too.
+- A `--live` variant (shots 3–6 reading the cluster over ssh): run the shot without `--live`; it reads the recorded
+  copies in `docs/dec4/demo/recorded/`. The shots in the table already run without `--live`, so the VPN is not
+  needed for the talk track.
 
-**10-minute cut** (if the meeting runs short; the agenda's run of show gives the demo 15 minutes: the full track plus 2 minutes of questions): each contribution segment becomes one sentence
-(0:15), shot 4 is skipped (shot 5 shows the same episode's steps), and shots 8 and 9 take 1:00 each.
+**10-minute cut** (if the meeting runs short; the agenda's run of show gives the demo 15 minutes: the full track
+plus 2 minutes of questions): each contribution segment becomes one sentence (0:15), shot 5 is skipped (shot 4's
+last lines give the cluster's verdicts for the same specs), and shots 8 and 9 take 1:00 each.
 
 ### What to say
 
@@ -60,14 +84,23 @@ If a live shot fails, rerun it without `--live`: the offline output comes from t
   stages, each waiting for the one before. Each experiment appears once per account's share; per-configuration locks
   split the work, so both accounts' node limits add up. The checks above show that a run cut by walltime resumes
   with no missing or duplicate episodes.
-- **Shot 4 (Ekant).** One recorded step of the BF16 episode: prompt hash, raw output, parsed call, tool result,
-  timing and failure label. Every step of every episode is recorded, not only the final score.
-- **Shot 5 (Ekant).** Same task and seed, BF16 against Q4_0. The runs agree until the marked step, where the 4-bit
-  model drops the arguments field; the step is labelled malformed and the episode fails. The worked-example tool
-  picks the episode by a written rule, not by hand.
-- **Shot 6 (Vritika).** Each step gets exactly one failure class; the first matching rule wins. The codebook defines
-  the classes. Then either the κ report (two people labelled the pilot steps independently) or the fallback line
-  from the storyboard.
+- **Shot 4 (Ekant).** The testbed running now, on this laptop, with the study's code. The registry rebuilds the
+  run specs of one development episode from the experiment files: same task, seed and decoding as on the
+  cluster. Each block is one model step as the logger writes it: prompt size, the model's output, the call the
+  parser extracted, what bfcl's tool executor returned, and the class the classifier gave the step. BF16 finishes
+  all four turns and the bfcl checker passes it. Q4_0, same seed: at turn 1 it says it retrieved the order details
+  but never calls the tool, so the status it reports is not the one the tool would return; at turn 3 its logout
+  call has no arguments field, the step is malformed and the episode fails. The comparison lines: up to the first
+  sampled token that differs, the prompts and outputs here are identical to the cluster's recorded run, token for
+  token. A different GPU need not repeat every token, so the measured results are the cluster's: next shot.
+  (While the run prints, point at the lines; nothing needs to be read out.)
+- **Shot 5 (Ekant).** The measured runs of the same two specs on the cluster. They agree until turn 3, where Q4_0
+  drops the arguments field: the same failure as the live run, and the episode fails the same way. The
+  worked-example tool picks the episode by a written rule, not by hand.
+- **Shot 6 (Vritika) †.** Each step gets exactly one failure class; the first matching rule wins. The list is
+  printed from the codebook itself; the classifier applies the rules in this order. Below it, the labels of the two
+  cluster runs from shot 5. Then either the κ report (two people labelled the pilot steps independently) or the
+  last line on screen: agreement is the open M3 item, and no κ is shown until it exists.
 - **Shot 7 (Vritika).** The damage map on development data: for each model and 4-bit format, the rate of failing
   steps relative to BF16, with confidence intervals. Panel B shows task success per model on its own scale. This is the
   first answer to RQ1.
@@ -123,8 +156,8 @@ where they stand."
 | Contribution segments | 4 | what each member built or ran (T, S, C, G above) |
 | 2 | 1, 3 | one config drives the registry, every run id and the hash filed on OSF; every later stage starts here |
 | 3 | 1, 3 | the registry's specs run as Slurm arrays in stage order, split across two accounts; resume after walltime |
-| 4 | 1, 3 | one step record joins the runner, the backend, the logger and the classifier's label |
-| 5 | 1 | the core measurement: where 4-bit output departs from BF16 in the same episode |
+| 4 | 1, 3 | the prototype runs live: registry, runner, llama.cpp backend, prompt format and parser, bfcl's executor and checker, logger and classifier work together on one episode, and match the cluster's run token for token until sampling departs |
+| 5 | 1 | the core measurement: where 4-bit output departs from BF16 in the same episode, as measured on the cluster |
 | 6 | 1, 3, 4 | the classifier and codebook turn steps into failure classes; κ shows whether two people agree |
 | 7 | 1, 3 | labels from every model and format, with the statistics, give the first RQ1 answer |
 | 8 | 1, 3 | all three repair families exist as model files that run on the same runtime |
