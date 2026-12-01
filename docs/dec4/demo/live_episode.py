@@ -53,6 +53,8 @@ WHY = {
     "missing_call": "the turn needs a call; the model answered in text without one",
     "missing_call_direct_answer": "the turn needs a call; the model answered the request itself in text instead",
 }
+# classes proposed by decisions 3a/3b, not yet confirmed by the advisor (docs/codebook_v0.md): said so on screen
+PROPOSED = {"missing_call_direct_answer": ("3a", "missing_call"), "tool_error_payload": ("3b", "ok_call")}
 
 
 def short(s, n: int) -> str:
@@ -70,8 +72,9 @@ def key(r: dict) -> tuple[int, int]:
 
 # ---------------------------------------------------------------- printing (shared by live and replay)
 def print_header(h: dict) -> None:
+    where = h["device"].replace("this laptop (", "").rstrip(")")         # replay: not "this laptop"
     rule(f"Shot 4 · live on {h['device']}" if h["mode"] == "live" else
-         f"Shot 4 · REPLAY of the rehearsal run of {h['recorded_at']} on {h['device']}")
+         f"Shot 4 · REPLAY of the rehearsal run of {h['recorded_at']} ({where}, {h['gpu']})")
     print(f"  task {h['task']} ({h['benchmark']}), seed {h['seed']}, chosen by the worked-example tool")
     print(f"  decoding: {h['decoding']}")
     print(f"  run specs rebuilt by the registry from {' and '.join(h['experiments'])}: same run ids as the cluster's")
@@ -92,8 +95,13 @@ def print_step(r: dict) -> None:
     print(f"      model  {short(r['raw_text'].strip() or '(empty)', W - 13)}")
     for call, res in zip(r["decoded_calls"], r["execution_results"]):
         print(f"      tool   {short(call, 44):44s} -> {short(res, W - 64)}")
-    if r["failure_class"] in WHY:
-        print(f"      why    {WHY[r['failure_class']]} (codebook v0)")
+    c = r["failure_class"]
+    if c in PROPOSED:
+        print(f"      why    {WHY[c]}")
+        print(f"             proposed class (decision {PROPOSED[c][0]}, advisor to confirm); "
+              f"without it the step is {PROPOSED[c][1]}")
+    elif c in WHY:
+        print(f"      why    {WHY[c]} (codebook v0)")
 
 
 def recorded(run_id: str) -> list[dict]:

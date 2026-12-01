@@ -201,9 +201,11 @@ def shot6(a) -> None:
     print(f"  {'#':>2s}  {'class':28s} {'failure':8s} decision rule (first match wins)")
     for n, c, f, rule_ in rows:
         print(f"  {n:>2s}  {c:28s} {f:8s} {short(re.sub(r'`', '', rule_), 76)}")
-    added = re.findall(r"^### `(\w+)`: (.+)$", open(R("docs/codebook_v0.md")).read(), re.M)
-    for c, what in added:
-        print(f"  {'+':>2s}  {c:28s} {'yes':8s} {short(what, 76)} (decisions 3a/3b)")
+    added = re.findall(r"^### `(\w+)`: (.+)\n\*\*Status: in v0 \(decision (\w+), ([^)]*)\)",
+                       open(R("docs/codebook_v0.md")).read(), re.M)
+    for c, what, dec, status in added:
+        print(f"  {'+':>2s}  {c:28s} {'yes':8s} {short(what, 50)} (proposed, decision {dec}: "
+              f"{status.split('; ')[-1]})")
     we, ex = _example()
     print("\n  labels of the worked example's steps (cluster runs, shot 5):")
     for side, lab in (("ref", we["ref_label"]), ("cell", we["cell_label"])):
