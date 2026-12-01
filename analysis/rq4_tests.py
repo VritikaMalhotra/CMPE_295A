@@ -11,8 +11,9 @@ Family RQ4, "no overhead" claims, Q4_0 base, three core models as strata, Holm w
     4 QAD-KL vs Q4_0      decode ms/token   CPU    (depends on the CPU scope, plan §5)
     5 QAD-KL+CE vs Q4_0   decode ms/token   CPU
 Reported without tests: R1's TTFT overhead per backend, memory ratios against the predictions (Q8_0 1.9x, R2c 2.9x,
-R1 1.0x), R2c's extra tokens, R3 TTFT, energy per step, and the Pareto frontier of failure reduction (RQ2) against
-each cost.
+R1 1.0x), R2c's extra tokens, R3 TTFT, energy per step, the Pareto frontier of failure reduction (RQ2) against
+each cost, and R1's extra tokens as a proxy (plan §6.3 option (a)): the ratio of R1's completion tokens per step to
+Q4_0's, by backend. llama-server does not count grammar-forced tokens, so this is labelled a proxy.
 
 Statistic (PROPOSED). For one (model, configuration, backend, task): the per-episode value is the median over its
 steps of decode_ms / completion_tokens; the per-task value is the median over the repetitions. A claim pairs the
@@ -193,7 +194,7 @@ def analyse(steps: pd.DataFrame, mem: pd.DataFrame | None = None, rq2: dict | No
     if "extra_tokens" in steps.columns:
         e = steps[steps.config == "R2c"].groupby(["model", "backend"])["extra_tokens"].mean()
         report["r2c_extra_tokens_per_step"] = {f"{m}/{be}": float(v) for (m, be), v in e.items()}
-    if "energy_j" in steps.columns:
+    if "energy_j" in steps.columns and steps["energy_j"].notna().any():   # CUDA only; none on a CPU-only table
         en = per_task(steps, "energy_j")
         report["energy_per_step_vs_q4_0"] = [x for c in sorted(set(steps.config) - {"Q4_0"})
                                              if (x := ratio_report(en, c, "Q4_0", "energy_j", "cuda", rng))]
@@ -207,6 +208,10 @@ def analyse(steps: pd.DataFrame, mem: pd.DataFrame | None = None, rq2: dict | No
                 pts.append({"name": c["treatment"], "latency_ratio": lat_ratio[c["treatment"]],
                             "failure_reduction": 1 - c["pooled"]["ratio"]})
         report["pareto_latency"] = {"points": pts, "front": pareto_front(pts, "latency_ratio", "failure_reduction")}
+    tok = per_task(steps, "completion_tokens")       # last, so the other reports keep their random streams
+    report["r1_extra_tokens_proxy"] = [
+        {**x, "note": "proxy: R1 vs Q4_0 completion tokens per step, not grammar-forced tokens (plan §6.3a)"}
+        for be in ("cuda", "cpu") if (x := ratio_report(tok, "R1", "Q4_0", "completion_tokens", be, rng))]
     return {"generated": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
             "label": "DRAFT: claim list and statistic proposed, not yet registered (OSF update planned Dec 9)",
             "models": list(CORE_MODELS), "margin": MARGIN, "rng_seed": seed, "claims": rows, "reported": report}

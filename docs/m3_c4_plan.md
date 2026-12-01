@@ -132,6 +132,35 @@ assumed 4× with a measurement before the scope is filed.
 4. **Analysis** (`analysis/rq4_tests.py` and tests): medians, stratified bootstrap CIs, TOST, Holm, memory ratios,
    Pareto frontiers against the RQ2 holdout effects.
 
+**Status 2026-11-30** (Yashashav, covering for Ekant; branch `dec4-yashashav`, PR #12, for Ekant's review):
+
+1. **Driver:**
+   - `testbed/cost_run.py`, plus `slurm/c4.sbatch.tmpl` (`--exclusive`, `--mem=0`, walltime requeue).
+   - The experiment files `configs/experiment/c4_{cuda,cpu}_*.yaml` are written by `scripts/make_c4_configs.py` from
+     the registered C1–C3 files: same model files, server settings and greedy decoding.
+   - **Scope:** CUDA 51 configurations (6 files), CPU option C 21 (3 files).
+   - **Blocks:** one block is one configuration over all 20 tasks. `RunSpec.config_key` also hashes the benchmark,
+     so blocks use their own key.
+   - **Guards:**
+     - Confirmatory files stop before any server starts until `c4.registered` holds the OSF filing date.
+     - They run only on the cost set, with its SHA-256 checked.
+2. **Profiler** (`testbed/profiler.py`):
+   - `ServerMeter`: GPU memory per server process (NVML; R2c's two servers summed), and peak RSS (`VmHWM`) read
+     before the servers stop.
+   - `idle_power`: the 30 s window.
+3. **R1:** option (a), as `r1_extra_tokens_proxy` in `analysis/rq4_tests.py`, labelled a proxy. Decision 3 (§8) is
+   still open.
+4. **Analysis:** drafted (see `docs/m3_tracking.md`).
+5. **Tests:** `tests/test_cost_run.py` runs driver → tables → `rq4_tests.analyse` on fake servers, and checks that
+   all 5 claims are tested.
+
+**Pilot:** `configs/experiment/c4_pilot_qwen3_0p6b.yaml`.
+- **Tasks:** 20 *development* tasks in `results/m3/c4_pilot_tasks_dev.json`, drawn by
+  `scripts/draw_c4_cost_set.py --pilot` (seed 295, 7/7/6, none in the holdout), not the cost set. Nothing
+  confirmatory is measured before the filing.
+- **Summary** (`c4.collect=true`): episode wall time per backend, the CPU/CUDA speedup and metric coverage. No
+  repair-vs-Q4_0 ratio.
+
 ## 7. Timeline (after the Dec 3–4 deadlines)
 
 | When | What |
