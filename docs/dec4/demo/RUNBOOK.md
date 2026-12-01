@@ -3,7 +3,9 @@
 Storyboard: `docs/dec4/demo_storyboard.md`. Shot script: `docs/dec4/demo/demo.py`. Live run (shot 4):
 `docs/dec4/demo/live_episode.py`, with the rehearsal recording `live_rehearsal.jsonl` as its fallback. Laptop check:
 `docs/dec4/demo/preflight.sh`. Read-only copies of the cluster files that shots 3–6 show: `docs/dec4/demo/recorded/`.
-Frames: `docs/dec4/demo/frames/shot01_title.png`, `shot10_closing.png` (rebuild with `make_frames.py`).
+Frames: `docs/dec4/demo/frames/shot01_title.png`, `shot10_closing.png`, and `pipeline.png` (the testbed's parts
+in run order, each tagged with its shot, no names: the screen for the contribution segments); rebuild all three
+with `python3 docs/dec4/demo/frames/make_frames.py`.
 
 Canvas "Demonstrate Early Prototype to Advisor" (assignment 7852164, group). The prototype should demonstrate:
 (1) core project functionality; (2) a basis for the broadening of functionality in CMPE 295B; (3) the integration
@@ -20,7 +22,9 @@ of work from each team member; (4) the contribution of each team member to the e
 3. Terminal: dark theme, font ≥ 16 pt, 1920×1080 window, at least 135 columns (`tput cols`; the widest line
    printed is 134), prompt without home-directory paths (`export PS1='$ '`). Close other windows and
    notifications (Do Not Disturb on).
-4. Nothing secret on screen: no tokens, no `~/.ssh`, no browser tabs with mail.
+4. Nothing secret on screen: no tokens, no `~/.ssh`, no browser tabs with mail. Type `clear` before each
+   command, so every shot starts at the top of the screen (each fits one 1080p screen except the live run,
+   whose last screen holds the whole Q4_0 episode and the comparison).
 5. Don't run `brew upgrade` before the demo: a different llama.cpp build can change the live run's tokens
    (`preflight.sh` says so if the build differs from the rehearsal's).
 
@@ -46,13 +50,13 @@ Speakers cite no result numbers; they point at the line on screen. Every number 
 | Start | Length | Segment | Speaker | Screen | Command |
 |---|---|---|---|---|---|
 | 0:00 | 0:30 | Shot 1, title | Yashashav | `frames/shot01_title.png`, cameras on | — |
-| 0:30 | 0:45 | Contribution: Yashashav | Yashashav | camera, or the storyboard's "Built by" column | — |
+| 0:30 | 0:45 | Contribution: Yashashav | Yashashav | `frames/pipeline.png`: point at your parts as you name them | — |
 | 1:15 | 1:00 | Shot 2, config → registry → hash | Yashashav | terminal | `python3 docs/dec4/demo/demo.py 2` |
-| 2:15 | 0:45 | Contribution: Ekant | Ekant | camera, or the storyboard's "Built by" column | — |
+| 2:15 | 0:45 | Contribution: Ekant | Ekant | `frames/pipeline.png`: point at your parts as you name them | — |
 | 3:00 | 1:00 | Shot 3, Slurm arrays and requeue | Ekant | terminal | `python3 docs/dec4/demo/demo.py 3` |
 | 4:00 | 1:15 | Shot 4, one episode live on this laptop, BF16 then Q4_0 | Ekant | terminal | `.venv/bin/python docs/dec4/demo/live_episode.py` |
 | 5:15 | 0:45 | Shot 5, the same specs as measured on the cluster | Ekant | terminal | `python3 docs/dec4/demo/demo.py 5` |
-| 6:00 | 0:45 | Contribution: Vritika | Vritika | camera, or the storyboard's "Built by" column | — |
+| 6:00 | 0:45 | Contribution: Vritika | Vritika | `frames/pipeline.png`: point at your parts as you name them | — |
 | 6:45 | 1:00 | Shot 6, failure classes | Vritika | terminal, then the κ report if it exists (storyboard) † | `python3 docs/dec4/demo/demo.py 6` |
 | 7:45 | 1:00 | Shot 7, damage map | Vritika | terminal, then the figure | `python3 docs/dec4/demo/demo.py 7 --open` |
 | 8:45 | 1:15 | Shot 8, formats and repairs | Yashashav | terminal | `python3 docs/dec4/demo/demo.py 8` |
@@ -153,7 +157,7 @@ where they stand."
 | Shot | Rubric bullet(s) | How |
 |---|---|---|
 | 1 | 4 | the question; the three of us on camera |
-| Contribution segments | 4 | what each member built or ran (T, S, C, G above) |
+| Contribution segments | 3, 4 | what each member built or ran (T, S, C, G above), pointed out on `frames/pipeline.png`, which shows how the parts connect |
 | 2 | 1, 3 | one config drives the registry, every run id and the hash filed on OSF; every later stage starts here |
 | 3 | 1, 3 | the registry's specs run as Slurm arrays in stage order, split across two accounts; resume after walltime |
 | 4 | 1, 3 | the prototype runs live: registry, runner, llama.cpp backend, prompt format and parser, bfcl's executor and checker, logger and classifier work together on one episode, and match the cluster's run token for token until sampling departs |

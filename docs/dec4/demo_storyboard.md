@@ -64,7 +64,13 @@ agreement study are the remaining M3 item; they move to <date>." Don't show a κ
 - [x] Shot 4 live: `live_episode.py` runs the worked example's two specs on this Mac (llama.cpp build 10621,
       Metal; model files copied from the cluster, SHA-256 equal); three runs identical; rehearsal saved as
       `live_rehearsal.jsonl` for `--replay` (2026-11-30)
-- [x] `preflight.sh --run` reads `ready` on this Mac (2026-11-30)
+- [x] `preflight.sh --run` reads `ready` on this Mac (2026-11-30); llama.cpp pinned in Homebrew so it is not
+      upgraded before the demo (`brew unpin llama.cpp` afterwards)
+- [x] `frames/pipeline.png`: the testbed's parts in run order, tagged with their shots, no names; the screen for
+      the contribution segments (2026-11-30). Versions that highlight one member's parts only after the team
+      confirms the credits marked †
+- [ ] Dry run of shot 4 while sharing the screen in a test Meet or Zoom call (video encoding on the same Mac):
+      same verdicts and about the same time as `preflight.sh --run`
 - [ ] Shot 4: Ekant agrees to present the live run (the laptop with the setup shares its screen; RUNBOOK
       "Live-run setup" for another laptop)
 - [ ] Shot 6: Vritika approves the `demo.py 6` printout or replaces it
