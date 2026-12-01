@@ -9,7 +9,7 @@ Rebuilt 2026-11-30 from the reference list of draft v1 (2026-11-19) so the repor
 2. Apple. (2025). Apple Intelligence foundation language models: Tech report 2025 (arXiv:2507.13575). arXiv. https://doi.org/10.48550/arXiv.2507.13575
    `apple2025apple`:
 
-3. Bakouch, E., Patiño, C. M., Lozhkov, A., Beeching, E., Roucher, A., Tazi, N., et al. (2025, July 8). SmolLM3: Smol, multilingual, long-context reasoner [Blog post]. Hugging Face. https://huggingface.co/blog/smollm3
+3. Bakouch, E., Patiño, C. M., Lozhkov, A., Beeching, E., Roucher, A., Tazi, N., Reedi, A. J., Penedo, G., Kydlicek, H., Fourrier, C., Habib, N., Rasul, K., Gallouédec, Q., Larcher, H., Morlon, M., Lochner, J., Srivastav, V., Nguyen, X.-S., Raffel, C., . . . Wolf, T. (2025, July 8). SmolLM3: Smol, multilingual, long-context reasoner [Blog post]. Hugging Face. https://huggingface.co/blog/smollm3
    `bakouch2025smollm3`:
 
 4. Barres, V., Dong, H., Ray, S., Si, X., & Narasimhan, K. (2026). τ²-Bench: Evaluating conversational agents in a dual-control environment. In Proceedings of the 43rd International Conference on Machine Learning (ICML 2026). https://arxiv.org/abs/2506.07982

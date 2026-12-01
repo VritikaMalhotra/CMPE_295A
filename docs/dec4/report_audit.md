@@ -42,7 +42,7 @@ Template: `295A Final Report - 1st 2 Chapters-1.docx` (Canvas file 88201936). Ch
 - Several entries end with two URLs (a DOI and an arXiv abs link). APA gives one: keep the DOI.
 - Some entries shorten the author list with "et al." (e.g. Bakouch et al.). APA 6 lists up to seven authors, then
   the first six, an ellipsis and the last; APA 7 lists up to 20. "et al." belongs in the in-text citation, not in
-  the reference entry.
+  the reference entry. Resolved in v3 (see "Changes in v3").
 
 ## Content currency (checked against `docs/m3_tracking.md`, 2026-11-27)
 
@@ -62,10 +62,100 @@ confirmatory numbers are added.
   "et al." need the full list from the source papers.
 - Appendix A written (`report/appendix.md`; it was empty in v1). The PDF is now 50 pages.
 - Writing pass: 14 run-on sentences split at their semicolons or clause joints (abstract 1, Ch. 1 10, Ch. 2 3); citations unchanged, wording changed only at the joints (e.g. "The outputs, however,", "R2c is a step-selective variant"). Mechanical checks clean (no repeated words or stray spaces).
-- Still open: degree line per member; APA author lists ending in "et al."; the team's own read-through.
+- Still open after v2: degree line per member; APA author lists ending in "et al." (closed in v3, below); the team's
+  own read-through.
+
+### Rubric criteria (Canvas 7852172, rubric "295A Final Report (1)", 25 pts; checked 2026-11-30 against v2, then v3)
+
+The assignment asks for a PDF (the only allowed extension), one submission for the group (graded as a group). Its
+note says "Proposed Areas of Study and Academic Contribution" should explain the project's boundaries and why it
+matters, and is not graded here.
+
+| Criterion | Points | Status after v2 and v3 | Gap or action |
+|---|---|---|---|
+| Advisor: Describes project sufficiently (15 = journal quality, 10 = capstone quality, 5 = below expectations) | 15 | Ch. 1 states the problem, four research questions, scope, four contributions and their significance, and reviews the state of the art (64 references, Tables 1 and 2). Ch. 2 gives the software and infrastructure views (Figures 1 and 2), a component table (Table 3) and one paragraph per component with its design choice and test. Development numbers trace to `results/` (see "Number provenance" below). | The grade is the advisor's judgment, and the advisor has not seen v2 or v3 yet. Questions 4 to 9 below are accuracy points a careful reader could raise. |
+| Instructor: Followed template (5 / 3 / 1) | 5 | Every section of the SJSU template is present, in the template's order: title page, copyright page, APPROVED with the advisor, Abstract, Acknowledgments, Table of Contents, List of Figures, List of Tables, Ch. 1 (Introduction; Proposed Areas of Study and Academic Contribution; Current State of the Art), Ch. 2 (Introduction with diagrams; Architecture Subsystems), Glossary, References, Appendix "Description of Implementation Repository". The added third-level subsections fall under the rubric's "flexibility allowed in the chapters". The table of contents and both lists are filled in, with page numbers. | Degree line not yet confirmed per member (handoff I2). |
+| Instructor: Writing quality (5 / 3 / 1; Criterion recommended) | 5 | The v2 writing pass, plus the v3 consistency fixes below. Mechanical checks are clean. | Nobody has run Criterion, which the rubric recommends; a team member can run it on the v3 PDF. The team read-through (Dec 2) is still to come. |
+
+## Changes in v3 (2026-11-30)
+
+`CMPE295A_Report_Ch1-2_v3_2026-11-30.docx/.pdf`, 50 pages, built with the handoff §2 commands (literal v3 file names).
+`build_report.py` takes the output name from `--out`, so the builder needed no change. v2 was not modified (checksums
+identical before and after the build).
+
+APA author lists (APA 7: up to 20 authors listed in full; with 21 or more, the first 19, an ellipsis and the last).
+- **Bakouch et al. (2025), SmolLM3**, the only entry whose author list ended in "et al.": the list was checked
+  against https://huggingface.co/blog/smollm3. The post has 23 authors. The entry now gives the first 19 in byline
+  order, an ellipsis, and Wolf, T. The byline shows the 16th author only as "Joshua"; his surname (Lochner) comes
+  from the citation block on the same page. The in-text citation is still "Bakouch et al., 2025".
+- Xin et al. (2026) and Yang et al. (2025) already use the 19-ellipsis-last form. Both were checked against their
+  arXiv pages (https://arxiv.org/abs/2601.20088, 29 authors; https://arxiv.org/abs/2505.09388, 60 authors): the
+  first 19 names and the last name match. No change.
+- No reference entry contains "et al." any more. Note: the syllabus points to APA 6, but the list follows APA 7
+  throughout, as the Xin and Yang entries already did.
+
+Consistency fixes (each a small wording change; no number was changed):
+- Ch. 1, Introduction: the KL sentence now says "on the CUDA backend". The range 1.5 to 5.4 holds on CUDA
+  (1.50 to 5.36); on CPU it is 1.45 to 5.55.
+- Ch. 1, Introduction, and Ch. 2, C3: the backend-parity figures are scoped to the three Qwen3 models. Only
+  `results/m2/parity_qwen3-{0.6b,1.7b,4b}.json` exist.
+- American spelling throughout: "modelled", "labelled" and "analysed" became "modeled", "labeled" and "analyzed".
+
+Checks run: `pdfinfo` (50 pages); `pdftotext ... | grep -c 'Error!'` (0); the title page, table of contents (with
+page numbers), List of Figures (2 entries) and List of Tables (3 entries) read in the PDF text; a text diff
+against v2 shows only the changes above plus line reflow. Figure and table references all resolve: Figures 1 and 2
+and Table 3 are cited in Ch. 2, and Tables 1 and 2 in Ch. 1, each before it appears. The graduation date reads
+May 2027 on the title page, and the copyright year is 2027.
+
+## Degree line (handoff I2; not changed)
+
+"Master of Science in Software Engineering" is a bold run inside the title-page table of the SJSU template
+(Canvas file 88201936). It is carried unchanged into `docs/dec4/CMPE295A_Report_Ch1-2_outline_2026-11-09.docx`,
+which `build_report.py` uses as its `--template`. The builder does not touch it: `FRONT_FILL` in
+`build_report.py` replaces only "[Your graduation month/year]" and "[your graduation year]". If the line has to
+change, add a `FRONT_FILL` entry keyed on that exact string (or edit the outline .docx), then rebuild.
+
+## Number provenance (spot check of Ch. 1, Ch. 2, Appendix A and the abstract, 2026-11-30)
+
+Project numbers, with their source (recomputed from the JSON files on 2026-11-30):
+
+| Number in the text | Source |
+|---|---|
+| Q4_0 KL 1.5 to 5.4 times Q4_K_M and IQ4_XS; Qwen3-0.6B 0.246 / 0.108 / 0.102 | `results/m3/kl_cuda_*.json`, `variants.*.kld_mean` (CUDA ratios 1.50 to 5.36) |
+| Parity: identical outputs 90.5% to 96% (BF16), 53% to 67% (Q4_0); differing 4% to 9.5% and 33% to 47%; 200 prompts; identical prompt tokens | `results/m2/parity_qwen3-*.json`, `output_identical`, `prompt_tokens_identical`, `n` |
+| BF16 episode success 1.0% (SmolLM3-3B) to 50.2% (LFM2.5-2.6B) | `results/m3/damage_map_v1.json`, `models.*.success.BF16.all.mean` (0.0096, 0.5023) |
+| Amplification up to 1.33× (SmolLM3-3B, Q4_0); no step-level change for Qwen3-4B; lower Q4_0 success in every model | `damage_map_v1.json`, `cells.*.any_failure.ratio` and `ratio_ci95`, and `success` |
+| 100 tasks per BFCL category; 201 τ² write tasks; 501 tasks | `results/m3/benchmark_domains.json` (26 + 104 + 71 write tasks) |
+| 2,505 episodes per configuration (abstract: about 2,500) | 501 tasks × (4 sampled trials + 1 greedy pass): `configs/experiment/ref_*.yaml` (`baseline_seeds: [1, 2, 3, 4]` plus the greedy pass at seed 0) |
+| Evaluator agreement on every episode, all six models | `results/m2/evaluator_agreement*.json` (no disagreements) |
+| 104 of 104 episodes in the resume test | `results/m2/s10_check.json` (`planned`, `done`) |
+| Planted effects recovered, none flagged on null data | `results/m2/planted_effect.json` (`pass`: true) |
+| Layer-selective file at 5.5 bits per weight | `results/m3/r2b_selection_*.json` (`target_bpw`) |
+| Context 40,960 tokens; 4,096 new tokens per step | `results/m2/parity_*.json` (`decoding`), `configs/experiment/*.yaml` (`n_predict`), decision 1 in `docs/m2_decisions.md` |
+| Four attempts; NVML every 200 ms; 10,000 resamples; checkpoints every 30 minutes | `testbed/logger.py` (`MAX_INFRA_ATTEMPTS`), `testbed/profiler.py` (`period_s`), `testbed/stats.py` (`n_boot`), `train/qad.py` (`--ckpt-minutes`) |
+| llama.cpp d812350 | `results/m2/parity_*.json` (`server_build`) |
+| τ²-bench ends after ten failed calls; BFCL 20 steps per turn; simulated user gpt-oss-20b at temperature 0 | `configs/experiment/ref_*.yaml` (`tau2_settings.max_errors`, `max_steps_per_turn`, `simuser_settings`) |
+| Walltimes, two GPU nodes per user, P100/A100/H100 | `docs/cluster.md` (see questions 4 and 5) |
+
+Literature numbers (for example 8 GB and 2.5 GB, 62.3% to 16.8%, 1%, 13.6%, 2%, 1 to 3%, 10 to 15%, 21 to 52 points,
+40%, 54%, 48.4% to 73.4%, 10,000 schemas, 14 failure modes, a 17-point gap) come from
+the cited papers, not from `results/`. They were not re-checked against the papers in this pass.
 
 ## Open questions for the team (also on the Dec 4 agenda)
 
-1. Each member's degree program, for the degree line.
+1. Each member's degree program, for the degree line (handoff I2).
 2. ~~Graduation month/year~~: May 2027, confirmed.
 3. Who submits on Canvas, and by when (proposed Thu Dec 3, since it locks at the deadline).
+4. Ch. 2, cluster facts: "two days on the GPU partitions". `docs/cluster.md` gives `gpuqs` 2 d 1 h but `gpuqm`
+   7 d 1 h. Should the sentence name the partition the runs use?
+5. Ch. 2, cluster facts: "one A100 node's GPU 0 is still excluded". `docs/cluster.md` says A100 jobs exclude the
+   whole node (`--exclude=cs002`). Reword?
+6. Ch. 2, C9: "an exclusively allocated node". Since commit 089853e, the CUDA cost jobs take all four GPUs of an A100
+   node instead of `--exclusive`, and only the CPU jobs stay exclusive. Ekant to confirm the wording.
+7. Backend parity exists only for the Qwen3 models. Were SmolLM3 and LFM2.5 parity runs made? If so, commit their
+   JSON files and widen the two sentences again.
+8. APA 7 §8.20: when first authors share a surname but have different initials, the in-text citation uses the
+   initials instead of a/b suffixes. This affects Dong P. and Dong Y. (now "Dong et al., 2025a/2025b") and Dong Z. (2019),
+   Park K. and Park Y. (now "Park et al., 2024a/2024b"), and Li S. (2024) and Li Y. (2026). The fix is a change to `build_report.py`. Make it?
+9. Ch. 2 cites the requirement IDs FR-E2 and FR-E17 without defining them. Define them, or drop the IDs?
+10. Can someone run Criterion on the v3 PDF (the writing-quality criterion recommends it)?
