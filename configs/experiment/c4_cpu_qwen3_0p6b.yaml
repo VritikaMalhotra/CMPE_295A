@@ -34,7 +34,8 @@ c4:
   order_seed: 295
   idle_s: 30
   warmup_tokens: 16
-  gres_gpu: gpu:a100:1
+  gres_gpu: gpu:a100:4     # all GPUs of the node, one used (no exclusive nodes on gpuqs: 56-CPU cap)
+  cpus_cuda: 56
   exclude: cs002          # docs/cluster.md: CUDA context fails on cs002
   time_cuda: "1-00:00:00"
   time_cpu: "5-00:00:00"

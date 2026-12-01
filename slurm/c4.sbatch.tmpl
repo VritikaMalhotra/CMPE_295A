@@ -1,13 +1,14 @@
 #!/bin/bash
 # Written by `python -m testbed.cost_run +experiment={experiment}` (local=false). C4 cost runs (docs/m3_c4_plan.md §3.5):
-# one exclusively allocated node runs every block of the experiment, repetition by repetition. CUDA uses one GPU of
-# the node (the others stay idle, so NVML energy is not shared); CPU sets llama.cpp's threads to the physical cores.
+# one node runs every block of the experiment, repetition by repetition. Every CoE partition oversubscribes
+# (OverSubscribe=FORCE:4) and gpuqs caps a job at 56 of an A100 node's 64 CPUs, so --exclusive is not available for
+# CUDA: the job takes all 4 GPUs (no other GPU job fits) and uses one, so NVML energy is not shared. CPU asks for
+# --exclusive and sets llama.cpp's threads to the physical cores. Each block records any other job on its node.
 # Walltime: Slurm sends USR1 3 minutes before the limit; the job stops the driver, requeues itself, and on restart
 # skips finished blocks and episodes (a cut block runs again with fresh servers). At most {max_requeue} requeues.
 #SBATCH -J {job}
 #SBATCH -p {partition}
-{gres_line}
-#SBATCH --exclusive
+{alloc_lines}
 #SBATCH --mem=0
 {exclude_line}
 #SBATCH -t {time}
@@ -22,6 +23,7 @@ export TESTBED_OUT={out_root}
 if [ -f scripts/hpc_env.sh ] && [ -d /scratch/cmpe295-bertin ]; then source scripts/hpc_env.sh; fi
 source .venv/bin/activate
 {threads_line}
+{visible_line}
 echo "C4 {experiment} job $SLURM_JOB_ID on $(hostname), restart ${{SLURM_RESTART_COUNT:-0}}, CUDA_VISIBLE_DEVICES=${{CUDA_VISIBLE_DEVICES:-unset}}, threads=${{TESTBED_CPU_THREADS:-default}}"
 nvidia-smi --query-gpu=index,name,memory.total,driver_version --format=csv,noheader || true
 requeue() {{

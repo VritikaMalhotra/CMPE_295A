@@ -154,6 +154,26 @@ assumed 4× with a measurement before the scope is filed.
 5. **Tests:** `tests/test_cost_run.py` runs driver → tables → `rq4_tests.analyse` on fake servers, and checks that
    all 5 claims are tested.
 
+**Exclusive nodes (§3.5): not available on the CoE cluster.** Found 2026-11-30 (`scontrol show partition`):
+- **Oversubscription:** every partition has `OverSubscribe=FORCE:4`.
+- **CPU cap:** `gpuqs/gpuqm/gpuql` cap a job at 56 CPUs, and an A100 node has 64, so `sbatch --exclusive` on an A100
+  node is refused ("Requested node configuration is not available").
+- **CUDA instead:** the job takes all 4 GPUs of the node (`--gres=gpu:a100:4`), so no other GPU job fits. It also
+  takes 56 CPUs and all memory, and uses one GPU, as planned.
+- **CPU:** still asks for `--exclusive` on `cpuqs`.
+- **Every block records any other job on its node** at its start and end (`node_jobs_*`), so the analysis can flag or
+  drop shared blocks.
+- **To file:** this goes in the OSF update as a deviation from "exclusively allocated node".
+
+**Resident memory, from the CUDA smoke run (job 177023):**
+- **What NVML counts:** per-process GPU memory is the whole server: weights, the KV cache at context 40,960, and
+  compute buffers.
+- **Qwen3-0.6B Q4_0:** 5.6 GB resident against a 0.43 GB file.
+- **Consequence:** a resident Q8_0/Q4_0 ratio will be far below the predicted 1.9×, which is a statement about weights.
+- **Proposed:** test the predictions on file bytes; report resident memory in absolute terms and as the difference
+  from Q4_0 (the KV cache and buffers are the same within a model).
+- **Decision:** for Ekant and the advisor, with the claims.
+
 **Pilot:** `configs/experiment/c4_pilot_qwen3_0p6b.yaml`.
 - **Tasks:** 20 *development* tasks in `results/m3/c4_pilot_tasks_dev.json`, drawn by
   `scripts/draw_c4_cost_set.py --pilot` (seed 295, 7/7/6, none in the holdout), not the cost set. Nothing

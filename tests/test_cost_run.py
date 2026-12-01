@@ -296,3 +296,29 @@ def test_confirmatory_runs_wait_for_the_osf_update(tmp_path):
                        cwd=REPO, env=env, capture_output=True, text=True)
     assert r.returncode != 0 and "wait for the OSF update" in r.stderr
     assert not any((tmp_path / "c4_cuda_qwen3_0p6b").glob("*/rep_*"))
+
+
+def test_node_jobs_lists_other_jobs_only(monkeypatch):
+    monkeypatch.setenv("SLURM_JOB_ID", "500")
+    monkeypatch.setenv("SLURMD_NODENAME", "cs003")
+    seen = {}
+    def fake(argv):
+        seen["argv"] = argv
+        return "500|me|56|gres/gpu:a100:4\n612|someone|4|gres/gpu:a100:1\n"
+    assert cost_run.node_jobs(fake) == ["612|someone|4|gres/gpu:a100:1"]
+    assert seen["argv"][:4] == ["squeue", "-h", "-w", "cs003"]
+    monkeypatch.delenv("SLURM_JOB_ID")
+    assert cost_run.node_jobs(fake) is None
+
+
+def test_slurm_file_takes_every_gpu_and_uses_one(tmp_path, monkeypatch):
+    cfg = OmegaConf.create({"backend": None, "submit": False, "paths": {"out_root": str(tmp_path)},
+                            "slurm": {"partition_gpu": "gpuqs", "partition_cpu_long": "cpuqs", "time": "1:00:00",
+                                      "account": "coe", "max_requeue": 5}})
+    c4 = {"gres_gpu": "gpu:a100:4", "cpus_cuda": 56, "exclude": "cs002"}
+    cu = open(cost_run.write_slurm(cfg, c4, str(tmp_path), "c4_x", "cuda")).read()
+    assert "--gres=gpu:a100:4" in cu and "#SBATCH -c 56" in cu and "#SBATCH --exclusive" not in cu
+    assert "CUDA_VISIBLE_DEVICES=${CUDA_VISIBLE_DEVICES%%,*}" in cu and "--exclude=cs002" in cu
+    cp = open(cost_run.write_slurm(cfg, c4, str(tmp_path), "c4_x", "cpu")).read()
+    sb = "\n".join(l for l in cp.splitlines() if l.startswith("#SBATCH"))
+    assert "--exclusive" in sb and "gres" not in sb and "--exclude" not in sb and "TESTBED_CPU_THREADS" in cp

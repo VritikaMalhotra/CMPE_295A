@@ -95,7 +95,8 @@ def render(name: str, slug: str, backend: str, formats: list[str], repairs: list
               "  registered: null        # confirmatory runs refuse to start until this holds the OSF update's filing date"
               if confirmatory else "  registered: null        # not confirmatory: never registered, never pooled with C4",
               f"  reps: {reps}", "  only_reps: null", "  order_seed: 295", "  idle_s: 30", "  warmup_tokens: 16",
-              "  gres_gpu: gpu:a100:1", "  exclude: cs002          # docs/cluster.md: CUDA context fails on cs002",
+              "  gres_gpu: gpu:a100:4     # all GPUs of the node, one used (no exclusive nodes on gpuqs: 56-CPU cap)",
+              "  cpus_cuda: 56", "  exclude: cs002          # docs/cluster.md: CUDA context fails on cs002",
               '  time_cuda: "1-00:00:00"', '  time_cpu: "5-00:00:00"', "  collect: false",
               "slurm:", "  max_requeue: 5",
               "models:", f"  {src['model']}:", f"    hf_repo: {src['hf_repo']}", f"    files: {flow(files)}"]

@@ -151,7 +151,7 @@ def run_block(cfg, c4: dict, group: list, rep: int, index: int, rep_dir: str, ro
            "job": os.environ.get("SLURM_JOB_ID"), "restart": int(os.environ.get("SLURM_RESTART_COUNT") or 0),
            "cpu_threads": cfg.cpu_threads if s0.backend == "cpu" else None,
            "file_bytes": sum(os.path.getsize(model_files[v]) for v in variants),
-           "start": time.time(), "episodes_run": 0, "episodes_failed": 0}
+           "start": time.time(), "episodes_run": 0, "episodes_failed": 0, "node_jobs_start": node_jobs()}
     _log_block(root, {**rec, "event": "start"})
     logs = os.path.join(root, "server_logs")
     os.makedirs(logs, exist_ok=True)
@@ -195,9 +195,28 @@ def run_block(cfg, c4: dict, group: list, rep: int, index: int, rep_dir: str, ro
         if route:
             rec["r2c_counts"] = dict(be.counts)
     rec["end"] = time.time()
+    rec["node_jobs_end"] = node_jobs()
     rec["starts"] = sum(1 for x in _read_jsonl(os.path.join(root, "blocks.jsonl"))   # 1 unless cut and resumed
                         if x.get("event") == "start" and x["rep"] == rep and x["block_key"] == key)
     return rec
+
+
+def node_jobs(run=None) -> Optional[list[str]]:
+    """Other Slurm jobs on this node ("jobid|user|cpus|gres"), recorded at each block's start and end. Every partition
+    of the CoE cluster oversubscribes (OverSubscribe=FORCE:4) and the GPU partitions cap a job at 56 of an A100 node's
+    64 CPUs, so an exclusive node cannot be requested; this record shows whether a block shared its node.
+    None outside Slurm or when squeue fails."""
+    import subprocess
+    job, node = os.environ.get("SLURM_JOB_ID"), os.environ.get("SLURMD_NODENAME") or platform.node().split(".")[0]
+    if not job:
+        return None
+    run = run or (lambda argv: subprocess.run(argv, capture_output=True, text=True, timeout=30).stdout)
+    try:
+        out = run(["squeue", "-h", "-w", node, "-o", "%A|%u|%C|%b"])
+    except Exception:
+        return None
+    mine = {job, os.environ.get("SLURM_ARRAY_JOB_ID", "")}
+    return [l.strip() for l in out.splitlines() if l.strip() and l.split("|")[0] not in mine]
 
 
 def _write_specs(root: str, specs: list) -> None:
@@ -336,7 +355,8 @@ def pilot_summary(steps: list[dict], mem: list[dict], blocks: list[dict]) -> dic
     out["blocks"] = {"ended": len(ends), "complete": sum(1 for b in ends if b.get("complete")),
                      "warmup_ms": [w for b in ends for w in (b.get("warmup_ms") or [])],
                      "idle_power_w": [b["idle"]["mean_w"] for b in ends if b.get("idle")],
-                     "wall_s": [round(b["end"] - b["start"], 1) for b in ends]}
+                     "wall_s": [round(b["end"] - b["start"], 1) for b in ends],
+                     "shared_node": sum(1 for b in ends if (b.get("node_jobs_start") or b.get("node_jobs_end")))}
     return out
 
 
@@ -347,14 +367,20 @@ def write_slurm(cfg, c4: dict, root: str, exp_name: str, backend: str) -> str:
     threads = ("" if cuda else
                "export TESTBED_CPU_THREADS=$(lscpu -p=Core,Socket | grep -v '^#' | sort -u | wc -l)   # physical cores")
     extra = f"backend={backend}" if cfg.backend else ""
+    if cuda:   # all GPUs of the node (no other GPU job fits), the partition's CPU cap, one GPU used
+        alloc = [f"#SBATCH --gres={c4.get('gres_gpu', 'gpu:a100:4')}", f"#SBATCH -c {int(c4.get('cpus_cuda', 56))}"]
+        visible = ('export CUDA_VISIBLE_DEVICES=${CUDA_VISIBLE_DEVICES%%,*}   '
+                   '# one GPU; the node\'s others stay allocated and idle')
+    else:
+        alloc, visible = ["#SBATCH --exclusive"], ""
     out = os.path.join(root, f"c4_{backend}.sbatch")
     logdir = os.path.join(root, "slurm_logs")
     os.makedirs(logdir, exist_ok=True)
     with open(out, "w") as f:
         f.write(open(os.path.join(REPO, "slurm", "c4.sbatch.tmpl")).read().format(
             job=f"c4-{exp_name}"[:40], partition=sb.partition_gpu if cuda else sb.get("partition_cpu_long", "cpuqs"),
-            gres_line=f"#SBATCH --gres={c4.get('gres_gpu', 'gpu:a100:1')}" if cuda else "",
-            exclude_line=f"#SBATCH --exclude={c4['exclude']}" if c4.get("exclude") else "",
+            alloc_lines="\n".join(alloc), visible_line=visible,
+            exclude_line=f"#SBATCH --exclude={c4['exclude']}" if (cuda and c4.get("exclude")) else "",
             time=c4.get(f"time_{backend}", sb.time), logdir=logdir, repo=REPO,
             account_line=f"#SBATCH -A {sb.account}" if sb.account else "",
             out_root=_abs(cfg.paths.out_root), threads_line=threads, experiment=exp_name, extra=extra,
