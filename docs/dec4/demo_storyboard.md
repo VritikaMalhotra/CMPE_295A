@@ -11,8 +11,10 @@ each member's contribution.
 
 **Two formats, decided at or before the Dec 4 meeting** (advisor ask 6 from Nov 13 is still unanswered):
 - **Live:** run the shots below in the Dec 4 1:00–2:00 PM Google Meet with Bertin (screen share). Upload the
-  recording of that call, or a short re-recording, to Canvas the same evening.
-- **Recorded:** one 8–10 minute screen recording made Thu Dec 3 evening, uploaded Fri Dec 4.
+  recording of that call, or a short re-recording, to Canvas the same evening. The draft agenda gives the demo 10
+  minutes; `docs/dec4/demo/RUNBOOK.md` has the full talk track (about 13 minutes) and a 10-minute cut.
+- **Recorded:** one screen recording of the full talk track (about 13 minutes) made Thu Dec 3 evening, uploaded
+  Fri Dec 4.
 
 Either way the shots are the same. Every number on screen is printed by `docs/dec4/demo/demo.py <shot>` from a
 committed JSON file or read live from a run directory. Nothing is typed into a slide.
@@ -23,17 +25,21 @@ committed JSON file or read live from a run directory. Nothing is typed into a s
 |---|---|---|---|---|---|---|
 | 1 | Title frame; the three of us on camera | Question: where in a small agent's conversation does 4-bit damage appear, and which repair fixes it at what cost | Yashashav | — | `docs/dec4/demo/frames/` | 0:30 |
 | 2 | One experiment config, then the registry planning it: run specs and the experiment hash, which matches the hash filed in the pre-registration | One file describes a run; every episode has a stable id; the filed hash proves the run is the registered one | Yashashav | C11 config and registry: Yashashav (M1 PR #7) | `configs/experiment/hold_h1_qwen3_0p6b.yaml`, `docs/preregistration_osf.md` §7 | 1:00 |
-| 3 | `scripts/submit_holdout.sh`, the Slurm arrays of the confirmatory run (both accounts' shares), and the walltime-requeue check | Runs on the CoE HPC under the 2-node limit; restartable after walltime (S10); work split across accounts | Ekant | Holdout submission and confirmatory runs: Ekant. Slurm array layer, requeue, S7/S10: Yashashav (M2) | `results/m2/s10_check_rerun.json`, `results/m2/s7_compare.json`, `$TESTBED_OUT/holdout_submissions.txt` (cluster) | 1:00 |
+| 3 | `scripts/submit_holdout.sh`, the Slurm arrays of the confirmatory run (both accounts' shares), and the walltime-requeue check | Runs on the CoE HPC under the 2-node limit; restartable after walltime (S10); work split across accounts | Ekant | Holdout submission and confirmatory runs: Ekant. Slurm array layer, requeue: Yashashav. S7/S10: Yashashav (M2) † | `results/m2/s10_check_rerun.json`, `results/m2/s7_compare.json`, `$TESTBED_OUT/holdout_submissions.txt` (cluster) | 1:00 |
 | 4 | One step record of one BFCL episode: prompt hash, raw output, parsed call, execution result, failure label | Every step is recorded, not just the final score | Ekant | C2 runner, C3 backends, C5 logger: Ekant | run directory on `/scratch` (read live) | 1:00 |
-| 5 | Same task and seed, BF16 vs Q4_0, side by side at the step where they diverge | What damage looks like at one step | Ekant | worked-example tool: Ekant | `results/m3/worked_examples_qwen3-0.6b.json` | 1:00 |
-| 6 | Failure classes from the C6 classifier and the codebook; agreement between two raters | How steps get labels, and how we know the labels are reliable | Vritika | C6 classifier, codebook: Vritika | `docs/codebook_v0.md`; codebook v1 + κ **if ready** (see below) | 1:00 |
+| 5 | Same task and seed, BF16 vs Q4_0, side by side at the step where they diverge | What damage looks like at one step | Ekant | worked-example tool: Ekant † | `results/m3/worked_examples_qwen3-0.6b.json` | 1:00 |
+| 6 | Failure classes from the C6 classifier and the codebook; agreement between two raters | How steps get labels, and how we know the labels are reliable | Vritika | C6 classifier: Vritika †; codebook v0: Vritika †; codebook v1 and κ: Vritika, Ekant (tracker) | `docs/codebook_v0.md`; codebook v1 + κ **if ready** (see below) | 1:00 |
 | 7 | Damage map v1: panel A (failure-rate ratio per model × format, 95% CI), panel B (success per model, ± 1 SD) | First answer to RQ1, development data | Vritika | damage map: Vritika (owner), previews by Ekant, panel B fix by Yashashav | `docs/figs/damage_map_v1.png`, `results/m3/damage_map_v1.json` | 1:00 |
-| 8 | Repairs and what they cost in bits: KL table (BF16 → Q8_0 → Q4_K_M / IQ4_XS → Q4_0), R2b bits per weight, R2c routing, R3 arms | The three repair families exist as real files on the real runtime | Yashashav | Conversions and KL checks, R2b ranking and the 0.6B build, QAD data mix: Yashashav. R2b for 1.7B and LFM2.5-1.2B, R2c, R3 trainer and runs, R1 grammars: Ekant | `results/m3/kl_*`, `r2b_check_*`, `r3_export_*`, `docs/m3_results.md` | 1:15 |
-| 9 | Registered tests on the holdout: H1 (4-bit vs BF16), RQ2 (repairs vs 4-bit), RQ3 (do repairs fix the failures) | The pre-registered answers so far; the test code was written after registration, so the label (confirmatory or exploratory) is the advisor's call | Ekant | H1/RQ2/RQ3 tests: Ekant; statistics plan C10: Vritika | `results/m3/h1_holdout.json`, `rq2_holdout.json`, `rq3_holdout.json` | 1:15 |
-| 10 | Closing frame: repository branch, OSF id (embargoed), next steps: C4 cost runs (Dec 8 pilot), core scope Dec 11, 295B (M6 costs, M7 paper) | Basis for 295B | all | — | `docs/dec4/demo/frames/` | 0:30 |
+| 8 | Repairs and what they cost in bits: KL table (BF16 → Q8_0 → Q4_K_M / IQ4_XS → Q4_0), R2b bits per weight, R2c routing, R3 arms | The three repair families exist as real files on the real runtime | Yashashav | Conversions and KL checks †, R2b ranking and the 0.6B build, QAD data mix †: Yashashav. R2b for 1.7B and LFM2.5-1.2B, R2c, R3 trainer and runs, R1 grammars: Ekant | `results/m3/kl_*`, `r2b_check_*`, `r3_export_*`, `docs/m3_results.md` | 1:15 |
+| 9 | Registered tests on the holdout: H1 (4-bit vs BF16), RQ2 (repairs vs 4-bit), RQ3 (do repairs fix the failures) | The pre-registered answers so far; the test code was written after registration, so the label (confirmatory or exploratory) is the advisor's call | Ekant | H1/RQ2/RQ3 tests: Ekant; statistics plan C10: Vritika † | `results/m3/h1_holdout.json`, `rq2_holdout.json`, `rq3_holdout.json` | 1:15 |
+| 9b | The C4 cost-run pilot on development tasks: blocks run and completed, nodes not shared, wall time per episode on each backend (configurations pooled), metric coverage (latency, decode time, energy, idle power, resident memory), CPU speed from the Q4_0 steps, then node-hours and wall time of the full CPU arm | The RQ4 cost harness runs end to end on both backends and the full runs are sized: the basis for the 295B cost work (M6). No repair-vs-Q4_0 cost is shown: that is a confirmatory RQ4 claim, filed on OSF before any cost-set run | Yashashav, then Ekant | C4 plan and H4 owner: Ekant (`94e21e3`, tracker). Cost set, driver `testbed/cost_run.py`, profiler additions, `analysis/rq4_tests.py` draft, pilot jobs and CPU estimate: Yashashav, covering for Ekant (PR #12) | `results/m3/c4_pilot_summary.json`, `results/m3/c4_cpu_estimate.json`, `configs/experiment/c4_pilot_qwen3_0p6b.yaml` | 1:15 |
+| 10 | Closing frame: repository branch, OSF id (embargoed), next steps: RQ4 claims on OSF, then the C4 cost runs (pilot done 2026-11-30, shot 9b), core scope Dec 11, 295B (M6 costs, M7 paper) | Basis for 295B | all | — | `docs/dec4/demo/frames/` | 0:30 |
 
-About 9.5 minutes. Shots 2–9 run from one terminal: `python docs/dec4/demo/demo.py 2` … `9`. Shots 3–4 need the
-VPN and `ssh hpc`.
+† Credit to confirm by the team before recording.
+
+About 10.75 minutes of shots; with the three contribution segments, about 13 minutes (RUNBOOK talk track). Shots
+2–9b run from one terminal: `python3 docs/dec4/demo/demo.py 2` … `9b` (this Mac has `python3`, not `python`).
+Shots 3–5 with `--live` need the VPN and `ssh hpc`.
 
 **Shot 6 has two versions.** If codebook v1 and the 300-step κ study are done by Wed Dec 2 (Vritika and Ekant), show
 the κ report. If not, show codebook v0 and the classifier on one episode, and say plainly: "Codebook v1 and the
@@ -41,8 +47,18 @@ agreement study are the remaining M3 item; they move to <date>." Don't show a κ
 
 ## Checklist
 
-- [ ] Format decided: live in the Dec 4 meeting, or recorded Dec 3 (ask Bertin, or decide as a team by Wed Dec 2)
-- [x] `demo.py` prints shots 2–9 (offline) and 3–5 (`--live`) without errors (2026-11-30)
+- [ ] Format decided: live in the Dec 4 meeting, or recorded Dec 3 (ask Bertin, or decide as a team by Wed Dec 2).
+      If live: the full track (about 13 min) or the 10-minute cut, to match agenda item 2
+- [x] `demo.py` prints shots 2–9b (offline) and 3–5 (`--live`) without errors, with this Mac's `python3`
+      (2026-11-30, rerun after the shot 3 and 9b changes)
+- [x] Shot 3 `--live`: shows the demo model's submissions from both shares and the reruns (it showed only the last
+      12 lines of the log, all from the second share) (2026-11-30)
+- [x] Shot 9b added: the C4 pilot (coverage, pooled or Q4_0-only timing) and the CPU estimate; no repair-vs-Q4_0
+      number (2026-11-30)
+- [ ] Shot 9b: Ekant agrees with how his C4 plan and the pilot are shown, and with his line in the talk track
+- [x] RUNBOOK: rubric map per shot, timed talk track with one contribution segment per member, 10-minute cut,
+      recording routes available on this Mac (2026-11-30)
+- [ ] Each member confirms or edits their contribution segment and the credits marked † (before the dry run)
 - [x] Shots 4–5: the episode is the Qwen3-0.6B `bfcl_multi_turn_base` worked example (task multi_turn_base_122,
       seed 1), chosen by the worked-example tool, not by hand. With `--live`, shot 5 shows the split at turn 3:
       BF16 calls `trading_logout` with `"arguments": {}`, Q4_0 drops the arguments key, the step is labelled
@@ -51,5 +67,9 @@ agreement study are the remaining M3 item; they move to <date>." Don't show a κ
 - [ ] Shot 9: the team agrees how to label the H1/RQ2/RQ3 results on screen before the advisor rules on it
 - [ ] Terminal: font ≥ 16 pt, dark theme, window 1920×1080, no tokens, passwords or home-directory paths in the
       prompt
-- [ ] Recording: Zoom or OBS at 1080p; each presenter can record their own shots if we can't meet; Yashashav
-      assembles; raw clips in the shared Drive; final MP4 (or a link) on Canvas
+- [ ] Dry run of the whole talk track with a timer (all three, Thu Dec 3)
+- [ ] Record: the Meet itself (live) or Zoom / QuickTime at 1080p (recorded); OBS is not installed and not needed
+      (RUNBOOK "Recording"). Each presenter can record their own shots if we can't meet; Yashashav joins the clips
+- [ ] Trim and encode one MP4 (H.264); raw clips in the shared Drive
+- [ ] One member uploads the MP4 to Canvas 7852164 by Fri Dec 4 11:59 PM (media recording or file upload; Canvas
+      has no link submission for this assignment)

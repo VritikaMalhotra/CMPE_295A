@@ -4,17 +4,19 @@
 Every number comes from a committed JSON file or is read live from a run directory on the cluster; nothing is
 typed in. Run from the repository root:
 
-    python docs/dec4/demo/demo.py 2          # one shot
-    python docs/dec4/demo/demo.py all        # shots 2-9 in order (offline parts only, no ssh)
-    python docs/dec4/demo/demo.py 4 --live   # shot 4 reads the step log over `ssh hpc` (needs the VPN)
+    python3 docs/dec4/demo/demo.py 2          # one shot
+    python3 docs/dec4/demo/demo.py all        # shots 2-9b in order (offline parts only, no ssh)
+    python3 docs/dec4/demo/demo.py 4 --live   # shot 4 reads the step log over `ssh hpc` (needs the VPN)
 
-Shots 1, 6 and 10 are frames or depend on the codebook study; see the storyboard.
+Shots 1, 6 and 10 are frames or depend on the codebook study; see the storyboard. Shot 9b (C4 cost-run pilot)
+shows pooled or Q4_0-only timing, metric coverage and the CPU estimate, never a repair-vs-Q4_0 comparison.
 """
 from __future__ import annotations
 
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import textwrap
@@ -88,9 +90,24 @@ def shot3(a) -> None:
         print(f"    {k:28s} {short(v, 70)}")
     print("\n  confirmatory submission: scripts/submit_holdout.sh (stages C1 refs -> C1 4-bit -> C2 CPU, C3 repairs)")
     if a.live:
-        out = ssh("tail -n 12 /scratch/cmpe295-bertin/runs/holdout_submissions.txt 2>/dev/null || "
-                  "echo '(submission log not found)'")   # no squeue: it would show unrelated jobs on screen
-        print(textwrap.indent(out, "    "))
+        # no squeue: it would show unrelated jobs on screen. The log holds every experiment once per account's
+        # share, then the reruns; show the demo model's lines from every share, so the split is visible.
+        lines = [ln for ln in ssh("cat /scratch/cmpe295-bertin/runs/holdout_submissions.txt 2>/dev/null").splitlines()
+                 if ln.strip()]
+        if not lines:
+            print("    (submission log not found)")
+        slug = DEMO_EXPERIMENT.split("_", 2)[2]
+        print(f"    holdout_submissions.txt: {len(lines)} submissions; those for {slug} (all stages, every share, reruns):")
+        for ln in lines:
+            ts, exp, h, *rest = ln.split(" ", 3) + [""]
+            if not exp.endswith(slug):
+                continue
+            f = dict(x.split("=", 1) for x in rest[0].split(" (", 1)[0].split() if "=" in x)
+            dep = f.get("dep", "none")
+            after = "no dependency" if dep == "none" else f"after {len(dep.split(':'))} jobs"
+            note = " (" + rest[0].split(" (", 1)[1] if " (" in rest[0] else ""
+            job = f"array={f['array']}" if "array" in f else f"report={f.get('report', '-')}"
+            print(f"    {ts[:19]}  {exp:22s} {h}  {job:13s} {after}{note}")
 
 
 # ---------------------------------------------------------------- shots 4 and 5: one episode
@@ -221,13 +238,78 @@ def shot9(a) -> None:
               f"p_holm={t['p_holm']:.4f}  {t['verdict']}")
 
 
-SHOTS = {"2": shot2, "3": shot3, "4": shot4, "5": shot5, "7": shot7, "8": shot8, "9": shot9}
+# ---------------------------------------------------------------- shot 9b: C4 cost-run pipeline (295B basis)
+def shot9b(a) -> None:
+    """The pilot ran Q4_0 and R1 as separate blocks, so every per-block list in the summary (wall time, warm-up,
+    idle power) is a configuration-vs-configuration pair. Those comparisons are confirmatory RQ4 claims, not filed
+    yet: print only counts, coverage, pooled or Q4_0-only timing, and the estimate."""
+    import yaml
+    cfg = yaml.safe_load(open(R("configs/experiment/c4_pilot_qwen3_0p6b.yaml")))
+    exp, c4 = cfg["experiment"], cfg["c4"]
+    p, e = load("results/m3/c4_pilot_summary.json"), load("results/m3/c4_cpu_estimate.json")
+    ids = lambda f: {(c, t) for c, v in load(f)["categories"].items() for t in v}
+    head("Shot 9b · C4 cost-run pipeline (the 295B cost work): a pilot runs end to end; what the full runs take")
+    pilot = ids(exp["task_ids_file"])
+    confs = {b["variant"] for b in exp["baselines"]} | {r["repair"] for r in exp["repairs"]}
+    backends = sorted({b["backend"] for b in exp["baselines"] + exp["repairs"]})
+    print(f"  pilot {exp['name']} ({exp['model']}): {len(confs)} configurations x {len(backends)} backends "
+          f"({', '.join(backends)}), {c4['reps']} repetition, not confirmatory")
+    print(f"  tasks: {len(pilot)} development tasks "
+          f"({' / '.join(str(len(v)) for v in load(exp['task_ids_file'])['categories'].values())} per category); "
+          f"also in the holdout: {len(pilot & ids('results/m3/holdout_tasks_bfcl.json'))}, "
+          f"in the cost set: {len(pilot & ids('results/m3/c4_cost_set.json'))}")
+    b = p["blocks"]
+    print(f"\n  blocks (one configuration on one backend: servers, warm-up, episodes, idle window, memory peaks):")
+    print(f"    {b['ended']} ended, {b['complete']} complete, {b['shared_node']} on a node shared with another job; "
+          f"{len(b['warmup_ms'])} warm-up requests timed")
+    idle = b["idle_power_w"]
+    print(f"    GPU idle power, {c4['idle_s']} s window after the episodes: recorded in {len(idle)} CUDA blocks, "
+          f"pooled mean {sum(idle) / len(idle):.1f} W")
+    print("\n  wall time per episode, configurations pooled:")
+    for k, v in p["episode_wall_s"].items():
+        print(f"    {k:18s} {v['episodes']:>3d} episodes   median {v['median']:6.1f} s   mean {v['mean']:6.1f} s   "
+              f"total {v['total_h']:.2f} h")
+    print(f"    CPU / CUDA, median episode: {p['cpu_over_cuda_median_episode_wall']:.1f}x")
+    cov = p["coverage"]
+    print("\n  metric coverage (share of step records that have the field):")
+    for k in ("decode_ms", "latency_ms", "completion_tokens_gt0", "energy_j_cuda"):
+        print(f"    {k:24s} {cov[k]:.2f}")
+    r2c = cov["extra_tokens_r2c"]
+    print(f"    {'extra_tokens_r2c':24s} {'no R2c block in the pilot' if r2c is None else f'{r2c:.2f}'}")
+    mem = cov["resident_memory"]
+    print(f"    resident memory peak recorded in {sum(bool(x) for x in mem.values())} of {len(mem)} blocks")
+    s = e["speed"]
+    t4 = re.search(r"(\d+)_threads", next(k for k in e["inputs"] if "threads" in k)).group(1)
+    print(f"\n  CPU speed from the pilot's Q4_0 steps only ({s['pilot_q4_0_steps']} steps), {c4['cpu_threads']} threads "
+          f"(whole node) against the {t4}-thread C2 holdout runs:")
+    print(f"    prompt processing {s['prefill_tok_s_4t']:.0f} -> {s['prefill_tok_s_28t']:.0f} tok/s, "
+          f"decoding {s['decode_tok_s_4t']:.1f} -> {s['decode_tok_s_28t']:.1f} tok/s")
+    print(f"    time-weighted speed-up {s['time_speedup']:.2f}x; prompt processing is {s['prefill_share_28t']:.0%} of "
+          f"CPU time; fixed cost per block {s['block_overhead_s']:.0f} s")
+    A, est = e["assumptions"], e["estimate"]
+    print(f"\n  full CPU arm ({e['what'].split('(')[1].split(')')[0]}): {A['tasks']} cost-set tasks x {A['reps']} "
+          f"repetitions per configuration, {A['nodes']} whole nodes")
+    print(f"    {'node-hours':16s} {'low':>6s} {'high':>6s}")
+    for m in est["low"]["node_hours"]:
+        print(f"    {m:16s} {est['low']['node_hours'][m]:6.0f} {est['high']['node_hours'][m]:6.0f}")
+    print(f"    (low: Q8_0, which has no CPU measurement, costed as {est['low']['q8_0_cost_as']}; high: as "
+          f"{est['high']['q8_0_cost_as']}. LFM2.5-1.2B has no CPU run: seconds per prompt token "
+          f"{A['lfm2p5_1p2b'].split('k ', 1)[-1]})")
+    for k, what in (("split_1p7b", "Qwen3-1.7B split over two nodes"), ("unsplit", "one job per model")):
+        lo, hi = est["low"]["wall_hours"][k], est["high"]["wall_hours"][k]
+        print(f"    wall time, {what:32s} {lo:.0f}-{hi:.0f} h  ({lo / 24:.1f}-{hi / 24:.1f} days)")
+    print("\n  not shown: any repair-vs-Q4_0 cost. That is a confirmatory RQ4 claim; it is filed on OSF first and"
+          "\n  measured only on the cost set.")
+
+
+SHOTS = {"2": shot2, "3": shot3, "4": shot4, "5": shot5, "7": shot7, "8": shot8, "9": shot9, "9b": shot9b}
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("shot", choices=list(SHOTS) + ["all"])
-    ap.add_argument("--live", action="store_true", help="read from the cluster over ssh (shots 3, 4, 5)")
+    ap.add_argument("--live", action="store_true", help="read from the cluster over ssh (shots 3, 4, 5); "
+                                                          "other shots ignore it")
     ap.add_argument("--open", action="store_true", help="open the figure (shot 7)")
     a = ap.parse_args()
     for k in (SHOTS if a.shot == "all" else [a.shot]):
