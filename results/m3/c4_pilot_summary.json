@@ -1,0 +1,52 @@
+{
+  "what": "C4 pilot check: timing for the CPU-scope decision and metric coverage; no repair comparison is reported",
+  "episode_wall_s": {
+    "qwen3-0.6b/cpu": {
+      "episodes": 40,
+      "median": 126.56603538990021,
+      "mean": 168.47970113754272,
+      "total_h": 1.8719966793060303
+    },
+    "qwen3-0.6b/cuda": {
+      "episodes": 40,
+      "median": 2.6062726974487305,
+      "mean": 3.109521824121475,
+      "total_h": 0.034550242490238615
+    }
+  },
+  "cpu_over_cuda_median_episode_wall": 48.56208466358688,
+  "coverage": {
+    "decode_ms": 1.0,
+    "latency_ms": 1.0,
+    "completion_tokens_gt0": 1.0,
+    "energy_j_cuda": 1.0,
+    "extra_tokens_r2c": null,
+    "resident_memory": {
+      "qwen3-0.6b/Q4_0/cpu": true,
+      "qwen3-0.6b/R1/cpu": true,
+      "qwen3-0.6b/Q4_0/cuda": true,
+      "qwen3-0.6b/R1/cuda": true
+    }
+  },
+  "blocks": {
+    "ended": 4,
+    "complete": 4,
+    "warmup_ms": [
+      501.3,
+      358.0,
+      30967.4,
+      29527.2
+    ],
+    "idle_power_w": [
+      42.57748907785468,
+      44.48816427533682
+    ],
+    "wall_s": [
+      94.9,
+      98.3,
+      3402.3,
+      3410.7
+    ],
+    "shared_node": 0
+  }
+}

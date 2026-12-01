@@ -175,17 +175,34 @@ assumed 4× with a measurement before the scope is filed.
   `multi_turn_base_88` took 4 steps on 8 threads and 12 on 28. The job stops on a node with fewer cores, and the
   manifest records the CPU model.
 
-**CPU timing from the pilot and the split (2026-11-30).**
-- **Measured speed:** on a whole c-node (28 threads), prompt processing ran 3.3× and decoding 4.0× the speed of the
-  4-thread C2 runs (per step: pilot 177044 vs C2 `hold_cpu_qwen3_0p6b`). Prompt processing is about 90% of CPU time.
-- **Option C estimate:** about 320 node-hours. Qwen3-0.6B about 61, LFM2.5-1.2B about 109 (no CPU data;
-  interpolated), Qwen3-1.7B about 150.
-- **Account limit:** `cpuqs` QoS `cpu200` allows 200 CPUs per user, so 3 whole c-nodes at a time.
+**CPU timing from the pilot and the split (2026-11-30, final).**
+- **Pilot:** CPU job 177044 on c11 (28 threads) and CUDA job 177056 on cs001 both finished: 40 episodes each, every
+  metric recorded (coverage 1.0), no other job on either node (`results/m3/c4_pilot_summary.json`). A CPU block takes
+  about 57 minutes for 20 episodes; its warm-up about 30 s.
+- **Measured speed:** on a whole c-node (28 threads), prompt processing ran 3.1× and decoding 3.8× the speed of the
+  4-thread C2 runs. Time-weighted, 3.12× (C2's median rates applied to the pilot's 151 Q4_0 steps, against their
+  measured time). Prompt processing is 93% of CPU time. The earlier 3.3× / 4.0× came from the first 8 episodes.
+- **Option C estimate:** `scripts/estimate_c4_cpu.py` → `results/m3/c4_cpu_estimate.json`. It reads only Q4_0 from
+  the pilot.
+  - **Inputs:** C2's 4-thread mean episode times (BF16, Q4_0), ÷ 3.12, × 200 episodes per configuration, plus 35 s
+    per block.
+  - **Assumptions:** R1 and both QAD configurations cost what Q4_0 costs. Q8_0 and R2c cost what BF16 costs (upper
+    bound) or what Q4_0 costs (lower bound). LFM2.5-1.2B has no CPU data: its seconds per prompt token are
+    interpolated by size between the two Qwen3 models, times its own C1 prompt tokens per episode.
+  - **Upper bound:** about 342 node-hours: Qwen3-0.6B 63, LFM2.5-1.2B 124, Qwen3-1.7B 155.
+  - **Lower bound:** about 301 node-hours.
+- **Account limit:** `cpuqs` QoS `cpu200` allows 200 CPUs per user, so 3 whole c-nodes at a time. The partition's
+  time limit is 5 days 1 hour: LFM2.5-1.2B (about 124 h) needs one requeue, which reruns the cut block.
 - **Split (user decision 2026-11-30):** Qwen3-1.7B runs as two jobs, repetitions 1–5 and 6–10
   (`c4.rep_groups`), on identical c-nodes with 28 threads fixed. Each repetition still runs all 7 configurations
   interleaved on one node; each block records the node and CPU model.
 - **Submission order:** 1.7B (1–5), 1.7B (6–10), LFM2.5-1.2B, then Qwen3-0.6B, which starts when a node frees.
-- **Expected wall time:** about 136 h (5.7 days), against about 150 h unsplit.
+- **Expected wall time:** about 124–140 h (5.2–5.8 days) once nodes are free, against 136–155 h unsplit. The
+  critical path is one 1.7B half followed by Qwen3-0.6B. LFM2.5-1.2B becomes it if its estimate is more than
+  about 13% low.
+- **Against §5:** option C was estimated at about 3 days on 3 nodes. Measured, it is about 5–6 days, so §5's rule
+  applies: the plan is revisited before filing. It still fits the Dec 10–20 CPU window in §7 if the three nodes
+  start by about Dec 14. **Decision:** Ekant and the advisor (Dec 4).
 - **To file:** a deviation from "one job per model and backend" (§3.4).
 
 **Resident memory, from the CUDA smoke run (job 177023):**
@@ -203,6 +220,10 @@ assumed 4× with a measurement before the scope is filed.
   confirmatory is measured before the filing.
 - **Summary** (`c4.collect=true`): episode wall time per backend, the CPU/CUDA speedup and metric coverage. No
   repair-vs-Q4_0 ratio.
+- **Disclosure:** ad hoc timing checks during the pilot printed per-configuration prompt and decode rates and
+  episode wall times for R1 and Q4_0, on the development tasks. The rates were within 1% of each other on both
+  backends, and the mean episode wall times within 6%. No cost-set data exist. The note is here because claim 1's
+  form (two-sided or one-sided, margin) is still open.
 
 ## 7. Timeline (after the Dec 3–4 deadlines)
 

@@ -1,0 +1,92 @@
+{
+  "what": "C4 CPU arm (option C) estimate: node-hours per model and wall time on 3 whole c-nodes",
+  "inputs": {
+    "c2_cpu_4_threads": {
+      "qwen3_0p6b": "/scratch/cmpe295-bertin/runs/hold_cpu_qwen3_0p6b/1c3d26ff22/",
+      "qwen3_1p7b": "/scratch/cmpe295-bertin/runs/hold_cpu_qwen3_1p7b/55534ce544/"
+    },
+    "pilot": "/scratch/cmpe295-bertin/src/017856371/runs_c4/c4_pilot_qwen3_0p6b/a93cfaa57c",
+    "pilot_rows_read": "backend=cpu, config=Q4_0 only"
+  },
+  "assumptions": {
+    "cost_as": {
+      "BF16": "bf16",
+      "Q4_0": "q4_0",
+      "R1": "q4_0",
+      "QAD-KL": "q4_0",
+      "QAD-KL+CE": "q4_0",
+      "Q8_0": "bf16",
+      "R2c": "bf16"
+    },
+    "cost_as_lower_bound": {
+      "BF16": "bf16",
+      "Q4_0": "q4_0",
+      "R1": "q4_0",
+      "QAD-KL": "q4_0",
+      "QAD-KL+CE": "q4_0",
+      "Q8_0": "q4_0",
+      "R2c": "q4_0"
+    },
+    "lfm2p5_1p2b": "s per prompt token interpolated by size (w=0.55) x its C1 prompt tokens per episode",
+    "nodes": 3,
+    "tasks": 20,
+    "reps": 10
+  },
+  "speed": {
+    "prefill_tok_s_28t": 298.05231823801654,
+    "prefill_tok_s_4t": 95.96473938500327,
+    "decode_tok_s_28t": 25.27067702951615,
+    "decode_tok_s_4t": 6.696057056381866,
+    "prefill_share_28t": 0.9297553496347338,
+    "time_speedup": 3.1229047279714823,
+    "pilot_q4_0_steps": 151,
+    "block_overhead_s": 34.911126375198364
+  },
+  "episode_s_4_threads": {
+    "qwen3_0p6b": {
+      "bf16": 613.5896548891068,
+      "q4_0": 413.62953787088395
+    },
+    "qwen3_1p7b": {
+      "bf16": 1536.1140948939324,
+      "q4_0": 1013.3721425938606
+    },
+    "lfm2p5_1p2b": {
+      "bf16": 1227.4098538749918,
+      "q4_0": 814.4320418696097
+    }
+  },
+  "c1_bf16_seed0_prompt_tokens_per_episode": {
+    "qwen3_0p6b": 48574.18666666667,
+    "qwen3_1p7b": 52959.746666666666,
+    "lfm2p5_1p2b": 56922.29
+  },
+  "node_hours": {
+    "qwen3_0p6b": 62.85895604868868,
+    "qwen3_1p7b": 154.770247848956,
+    "lfm2p5_1p2b": 124.13863195246894,
+    "total": 341.7678358501136
+  },
+  "wall_hours": {
+    "split_1p7b": 140.24407997316666,
+    "unsplit": 154.770247848956,
+    "order_split": [
+      "qwen3_1p7b reps 1-5",
+      "qwen3_1p7b reps 6-10",
+      "lfm2p5_1p2b",
+      "qwen3_0p6b"
+    ]
+  },
+  "lower_bound": {
+    "node_hours": {
+      "qwen3_0p6b": 55.744492843711456,
+      "qwen3_1p7b": 136.17139703413125,
+      "lfm2p5_1p2b": 109.44512460811919,
+      "total": 301.3610144859619
+    },
+    "wall_hours": {
+      "split_1p7b": 123.83019136077708,
+      "unsplit": 136.17139703413125
+    }
+  }
+}
