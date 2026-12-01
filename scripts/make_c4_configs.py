@@ -96,7 +96,9 @@ def render(name: str, slug: str, backend: str, formats: list[str], repairs: list
               if confirmatory else "  registered: null        # not confirmatory: never registered, never pooled with C4",
               f"  reps: {reps}", "  only_reps: null", "  order_seed: 295", "  idle_s: 30", "  warmup_tokens: 16",
               "  gres_gpu: gpu:a100:4     # all GPUs of the node, one used (no exclusive nodes on gpuqs: 56-CPU cap)",
-              "  cpus_cuda: 56", "  exclude: cs002          # docs/cluster.md: CUDA context fails on cs002",
+              "  cpus_cuda: 56",
+              "  cpu_threads: 28          # all physical cores of a cpuqs c-node (2 x 14), fixed so outputs match across nodes",
+              "  exclude: cs002          # docs/cluster.md: CUDA context fails on cs002",
               '  time_cuda: "1-00:00:00"', '  time_cpu: "5-00:00:00"', "  collect: false",
               "slurm:", "  max_requeue: 5",
               "models:", f"  {src['model']}:", f"    hf_repo: {src['hf_repo']}", f"    files: {flow(files)}"]

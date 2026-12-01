@@ -321,4 +321,4 @@ def test_slurm_file_takes_every_gpu_and_uses_one(tmp_path, monkeypatch):
     assert "CUDA_VISIBLE_DEVICES=${CUDA_VISIBLE_DEVICES%%,*}" in cu and "--exclude=cs002" in cu
     cp = open(cost_run.write_slurm(cfg, c4, str(tmp_path), "c4_x", "cpu")).read()
     sb = "\n".join(l for l in cp.splitlines() if l.startswith("#SBATCH"))
-    assert "--exclusive" in sb and "gres" not in sb and "--exclude" not in sb and "TESTBED_CPU_THREADS" in cp
+    assert "--exclusive" in sb and "gres" not in sb and "--exclude" not in sb and "TESTBED_CPU_THREADS=28" in cp

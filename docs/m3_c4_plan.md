@@ -165,6 +165,16 @@ assumed 4× with a measurement before the scope is filed.
   drop shared blocks.
 - **To file:** this goes in the OSF update as a deviation from "exclusively allocated node".
 
+**Compute choice (2026-11-30).**
+- **CUDA:** A100, as the registration names (`docs/preregistration_osf.md`, "CUDA (A100)"). `gpuqs` also has three
+  1-GPU H100 nodes (g16, g18, g19), but moving C4 there would be a further deviation.
+- **Partitions not used:** `condo` (the login banner's "Faculty queue") and `nsfq` (NSF-grant nodes run by the SJSU
+  HPC NSF committee). Slurm accepts our jobs there, but they are not ours without permission.
+- **CPU:** every `cpuqs` node is the same (c1–c20, 2 × 14 cores, hyperthreading), so the CPU arm runs on a whole
+  c-node with **28 threads fixed**. The CPU smoke and pilot showed greedy output depends on the thread count: R1
+  `multi_turn_base_88` took 4 steps on 8 threads and 12 on 28. The job stops on a node with fewer cores, and the
+  manifest records the CPU model.
+
 **Resident memory, from the CUDA smoke run (job 177023):**
 - **What NVML counts:** per-process GPU memory is the whole server: weights, the KV cache at context 40,960, and
   compute buffers.

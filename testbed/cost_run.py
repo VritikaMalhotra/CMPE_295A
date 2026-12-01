@@ -44,7 +44,7 @@ from .backends import Backend, LlamaServer, RoutingBackend, ServerConfig
 from .grammar import grammars_for
 from .logger import MAX_INFRA_ATTEMPTS, StepLogger, record_retry, retry_count
 from .profiler import GpuMeter, ServerMeter, idle_power
-from .run import REPO, _NullMeter, _abs, _plan, _try_lock, load_task_ids_file
+from .run import REPO, _NullMeter, _abs, _cpu_info, _plan, _try_lock, load_task_ids_file
 from .runner import run_episode
 from .spec import canonical_json, sha256_text
 
@@ -364,8 +364,11 @@ def pilot_summary(steps: list[dict], mem: list[dict], blocks: list[dict]) -> dic
 def write_slurm(cfg, c4: dict, root: str, exp_name: str, backend: str) -> str:
     sb = cfg.slurm
     cuda = backend == "cuda"
+    n = int(c4.get("cpu_threads", 28))
     threads = ("" if cuda else
-               "export TESTBED_CPU_THREADS=$(lscpu -p=Core,Socket | grep -v '^#' | sort -u | wc -l)   # physical cores")
+               f"export TESTBED_CPU_THREADS={n}   # fixed on every node: llama.cpp's greedy output depends on the thread count\n"
+               "CORES=$(lscpu -p=Core,Socket | grep -v '^#' | sort -u | wc -l)\n"
+               f'[ "$CORES" -ge {n} ] || {{ echo "$(hostname) has $CORES physical cores, the C4 CPU arm needs {n}"; exit 1; }}')
     extra = f"backend={backend}" if cfg.backend else ""
     if cuda:   # all GPUs of the node (no other GPU job fits), the partition's CPU cap, one GPU used
         alloc = [f"#SBATCH --gres={c4.get('gres_gpu', 'gpu:a100:4')}", f"#SBATCH -c {int(c4.get('cpus_cuda', 56))}"]
@@ -450,7 +453,7 @@ def main(cfg: DictConfig) -> None:
     manifest = reg.build_manifest(specs, files, {b: binaries[b] for b in backends}, dict(model.get("sha256") or {}),
                                   hash_files=not cfg.skip_hash)
     manifest["c4"] = c4
-    manifest["cpu"] = {"threads_flag": cfg.cpu_threads, "logical_cpus": os.cpu_count()}
+    manifest["cpu"] = _cpu_info(cfg)                     # threads flag, logical CPUs, CPU model
     reg.atomic_json(os.path.join(root, "manifests", f"{backends[0]}-{platform.node()}-"
                                  f"{os.environ.get('SLURM_JOB_ID', os.getpid())}.json"), manifest)
     from .adapter import load_bfcl_multi_turn

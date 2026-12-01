@@ -33,6 +33,7 @@ c4:
   warmup_tokens: 16
   gres_gpu: gpu:a100:4     # all GPUs of the node, one used (no exclusive nodes on gpuqs: 56-CPU cap)
   cpus_cuda: 56
+  cpu_threads: 28          # all physical cores of a cpuqs c-node (2 x 14), fixed so outputs match across nodes
   exclude: cs002          # docs/cluster.md: CUDA context fails on cs002
   time_cuda: "1-00:00:00"
   time_cpu: "5-00:00:00"
