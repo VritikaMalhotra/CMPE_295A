@@ -8,7 +8,7 @@ import { fmtInt, fnName, foldEvents, pct, useFetch } from "../lib/api";
 import { info, LANE_STYLE } from "../lib/classes";
 import { Missing, Screen } from "./Screen";
 
-const OP_NAME: Record<Op, string> = { break: "BF16 vs Q4_0", repair: "Repair R1", quantize: "Quantize", confidence: "Token probabilities" };
+const OP_NAME: Record<Op, string> = { break: "BF16 vs Q4_0", repair: "Repair R1", quantize: "Quantize", confidence: "Token view" };
 const shortErr = (e?: string | null) => (e ?? "").replace(/^multi_turn:/, "");
 const median = (xs: number[]) => {
   const v = xs.filter((x) => Number.isFinite(x)).sort((a, b) => a - b);

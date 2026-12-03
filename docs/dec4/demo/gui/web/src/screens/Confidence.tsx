@@ -28,12 +28,12 @@ const BUCKETS = [
 ];
 const bucket = (p: number) => BUCKETS.find((b) => p >= b.min) ?? BUCKETS[BUCKETS.length - 1];
 
-interface Part { turn: number; step: number; index: number; prompt: number; a: Step; b: Step }
+interface Part { turn: number; step: number; index: number; prompt: number; a: Step; b: Step; next: "differs" | "same" | null }
 
 /** The first token where the two runs' outputs differ, at a step where both got the same prompt (token ids). */
 function firstPart(A: Step[], B: Step[]): Part | null | "prompt" {
   const byKey = new Map(B.map((s) => [`${s.turn}:${s.step}`, s]));
-  for (const a of A) {
+  for (const [ai, a] of A.entries()) {
     const b = byKey.get(`${a.turn}:${a.step}`);
     if (!b) return null;
     if (a.prompt_tokens_sha256 !== b.prompt_tokens_sha256) return "prompt";
@@ -41,7 +41,10 @@ function firstPart(A: Step[], B: Step[]): Part | null | "prompt" {
     if (!a.probs || !b.probs) return null;
     let i = 0;
     while (i < a.probs.length && i < b.probs.length && a.probs[i][0] === b.probs[i][0]) i++;
-    return { turn: a.turn, step: a.step, index: i, prompt: a.prompt_tokens ?? 0, a, b };
+    // the next step of both runs: do their prompts differ too (they include this step's output)?
+    const na = A[ai + 1], nb = na ? byKey.get(`${na.turn}:${na.step}`) : undefined;
+    const next = na && nb ? (na.prompt_tokens_sha256 === nb.prompt_tokens_sha256 ? "same" : "differs") : null;
+    return { turn: a.turn, step: a.step, index: i, prompt: a.prompt_tokens ?? 0, a, b, next };
   }
   return null;
 }
@@ -72,6 +75,10 @@ function TopK({ tok, color, title, narrow }: { tok: Tok; color: string; title: R
 function Parting({ part }: { part: Part }) {
   const { a, b, index } = part;
   const pa = a.probs!, pb = b.probs!;
+  if (index >= pa.length || index >= pb.length) {      // one output is a prefix of the other: one run stopped first
+    const shorter = pa.length < pb.length ? "BF16" : "Q4_0";
+    return <p className="text-[15px] text-ink-2">Turn {part.turn + 1}, step {part.step + 1}: same prompt, and the same first {fmtInt(index)} tokens; {shorter} stops there, the other run goes on.</p>;
+  }
   const prefix = pa.slice(0, index).map((t) => t[0]).join("");
   const tail = prefix.length > 96 ? "…" + prefix.slice(-96) : prefix;
   const rest = (p: Tok[]) => p.slice(index + 1, index + 14).map((t) => t[0]).join("");
@@ -106,7 +113,7 @@ function Parting({ part }: { part: Part }) {
       <Note>
         Both runs sample with the same seed (temperature 0.7, top-k 20, top-p 0.8), each from its own probabilities: BF16 put {pctP(P(pa[index][1]))} on
         {" "}<code className="mono font-bold">{q(pa[index][0])}</code>, Q4_0 put {pctP(P(pb[index][1]))} on <code className="mono font-bold">{q(pb[index][0])}</code>.
-        From this token on the outputs differ, so every later prompt differs too. One step of one development task: a diagnostic, not a registered measure.
+        {part.next === "differs" ? "From this token on the outputs differ, so the next prompts differ too. " : ""}One step of one development task: a diagnostic, not a registered measure.
       </Note>
     </div>
   );
