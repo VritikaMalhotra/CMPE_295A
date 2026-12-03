@@ -19,7 +19,7 @@ export function RunBar({ op, status, run, onStart, liveLabel, note }: {
           icon={run.status === "idle" || running ? <Play size={16} fill="currentColor" aria-hidden /> : <RotateCcw size={16} aria-hidden />}>
           {run.status === "idle" || running ? liveLabel : "Run again"}
         </Button>
-        <Button variant="secondary" onClick={() => onStart("replay")} disabled={running || !reh} kbd="P"
+        <Button variant="secondary" onClick={() => onStart("replay")} disabled={running || !reh || (!!status?.busy && !running)} kbd="P"
           title={reh ? `Replays the rehearsal run of ${reh.recorded_at} (${reh.device}), step by step` : "No rehearsal file"}
           icon={<History size={16} aria-hidden />}>
           Replay rehearsal

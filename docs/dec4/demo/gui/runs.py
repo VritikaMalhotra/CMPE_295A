@@ -313,6 +313,65 @@ def live_quantize(emit: Callable[[dict], None], cancel: threading.Event) -> None
     emit({"kind": "done"})
 
 
+# ---------------------------------------------------------------- one fresh process per live operation
+EV = "@@EV "
+
+
+def live_in_child(op: str, emit: Callable[[dict], None], cancel: threading.Event) -> None:
+    """Run a live operation in a new Python process, as live_episode.py and the cluster's jobs do. bfcl's tool
+    executor keeps each task's tool instances in module globals keyed by the run id, so a second run of the same
+    spec in one process would start from the first run's final state (logged out, order counter moved on).
+    Closing the page sends the child SIGTERM, which it turns into KeyboardInterrupt: its `with LlamaServer` block
+    then stops llama-server. (Not SIGINT: a server started in the background inherits SIGINT as ignored.)"""
+    import signal
+    p = subprocess.Popen([sys.executable, os.path.abspath(__file__), "--emit", op], stdout=subprocess.PIPE,
+                         text=True, bufsize=1, cwd=ROOT)
+
+    def watch() -> None:
+        while p.poll() is None:
+            if cancel.wait(0.3):
+                p.send_signal(signal.SIGTERM)
+                try:
+                    p.wait(20)
+                except subprocess.TimeoutExpired:
+                    p.kill()
+                return
+
+    threading.Thread(target=watch, daemon=True).start()
+    errored = False
+    for line in p.stdout:
+        if line.startswith(EV):
+            ev = json.loads(line[len(EV):])
+            errored |= ev["kind"] == "error"
+            emit(ev)
+    p.wait()
+    if cancel.is_set():
+        raise Cancelled()
+    if p.returncode != 0 and not errored:
+        raise RuntimeError(f"the live run's process exited with code {p.returncode}")
+
+
+def _emit_main(op: str) -> None:
+    """Child side of live_in_child: events go to stdout, one per line, after a marker (other output is ignored)."""
+    import signal
+
+    def stop(*_):
+        raise KeyboardInterrupt
+
+    signal.signal(signal.SIGTERM, stop)
+
+    def out(ev: dict) -> None:
+        sys.stdout.write(EV + json.dumps(ev, ensure_ascii=False) + "\n")
+        sys.stdout.flush()
+    try:
+        live_quantize(out, threading.Event()) if op == "quantize" else live_episodes(op, out, threading.Event())
+    except KeyboardInterrupt:
+        sys.exit(130)
+    except Exception as e:
+        out({"kind": "error", "message": f"{type(e).__name__}: {e}"[:300]})
+        sys.exit(1)
+
+
 # ---------------------------------------------------------------- the stream the server sends
 def stream(op: str, mode: str, cancel: threading.Event) -> Iterator[dict]:
     """Events for one operation, live or replayed, with the comparison to the cluster attached. Runs the live
@@ -338,7 +397,7 @@ def stream(op: str, mode: str, cancel: threading.Event) -> Iterator[dict]:
     def work() -> None:
         try:
             if mode == "live":
-                live_quantize(emit, cancel) if op == "quantize" else live_episodes(op, emit, cancel)
+                live_in_child(op, emit, cancel)
             else:
                 replay(op, emit, cancel)
         except Cancelled:
@@ -421,7 +480,11 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--save", nargs=2, metavar=("OP", "JSONL"), help="run OP live and save it for replay")
     ap.add_argument("--write-task", action="store_true", help="write the recorded task excerpt from bfcl-eval")
+    ap.add_argument("--emit", choices=["quantize", "break", "repair"], help=argparse.SUPPRESS)  # server's child
     a = ap.parse_args()
+    if a.emit:
+        _emit_main(a.emit)
+        return
     if a.write_task:
         write_task_excerpt()
     if a.save:

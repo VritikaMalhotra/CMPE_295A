@@ -89,7 +89,8 @@ export default function App() {
 
   const body = useMemo(() => {
     const d = data.data;
-    const st = status.data;
+    // one operation at a time: while any runs, the other screens' run buttons are off too
+    const st = status.data ? { ...status.data, busy: status.data.busy || anyRunning } : undefined;
     switch (screen) {
       case "overview": return <OverviewScreen go={go} />;
       case "config": return <ConfigScreen data={d} />;
@@ -104,7 +105,7 @@ export default function App() {
       case "tests": return <TestsScreen data={d} />;
       case "cost": return <CostScreen data={d} />;
     }
-  }, [screen, data.data, status.data, runs.quantize.state, runs.break.state, runs.repair.state]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [screen, data.data, status.data, anyRunning, runs.quantize.state, runs.break.state, runs.repair.state]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <Tooltip.Provider>
