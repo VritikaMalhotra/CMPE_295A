@@ -15,6 +15,9 @@ API (all GET):
     /api/stream?op=OP&mode=MODE  server-sent events of one operation: OP quantize | break | repair,
                                  MODE live | replay (gui/runs.py). One live run at a time; closing the
                                  page stops the run and its llama-server.
+    /api/history                 every live run made here, compared with the cluster's record and the
+                                 rehearsal (gui/history.py)
+    /api/trace?id=OP/TIME        one run's events (id rehearsal/OP: the rehearsal file)
 """
 from __future__ import annotations
 
@@ -31,6 +34,7 @@ from urllib.parse import parse_qs, urlparse
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import data  # noqa: E402
+import history  # noqa: E402
 import runs  # noqa: E402
 
 DIST = os.path.join(HERE, "dist")
@@ -62,6 +66,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(data.build())
             if u.path == "/api/registry":
                 return self._json(data.registry())
+            if u.path == "/api/history":
+                return self._json(history.history())
+            if u.path == "/api/trace":
+                try:
+                    return self._json({"id": q.get("id", ""), "events": history.run_events(q.get("id", ""))})
+                except (ValueError, FileNotFoundError) as e:
+                    return self._json({"error": str(e)}, 404)
             if u.path == "/api/stream":
                 return self._stream(q.get("op", ""), q.get("mode", "replay"))
             return self._static(u.path)

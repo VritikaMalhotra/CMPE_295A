@@ -43,6 +43,8 @@ export interface Step {
   stop_reason?: string;
   variant?: string;
   backend?: string;
+  /** wall-clock seconds from the episode's start: generate call start/end, step logged (after the tool calls) */
+  span?: { start: number; end: number; logged: number };
   cluster?: { status: "same" | "differs" | "after"; failure_class: string | null; raw_text: string | null;
     decoded_calls: string[] | null };
 }
@@ -79,7 +81,7 @@ export interface Header {
   decoding?: Record<string, number | boolean> | string;
   recorded_at: string;
   configs?: { config: ConfigKey; label: string; experiment: string; run_id?: string; constraint?: string;
-    model_file?: string }[];
+    model_file?: string; ctx?: number }[];
   task_info?: TaskInfo | null;
   cluster_verdicts?: Partial<Record<ConfigKey, { valid: boolean; error_type: string }>>;
   command?: string;
@@ -137,6 +139,71 @@ export function useFetch<T>(path: string | null): { data?: T; error?: string; re
     };
   }, [path, n]);
   return { ...state, reload: () => setN((x) => x + 1) };
+}
+
+// ---------------------------------------------------------------- the run history (gui/history.py)
+export interface HistoryConfig {
+  config: ConfigKey;
+  label: string;
+  run_id: string | null;
+  sha256?: string | null;
+  complete: boolean;
+  valid: boolean | null;
+  error_type: string | null;
+  n_steps: number;
+  classes: [number, number, string][];
+  fingerprint: string | null;
+  cluster: { same_steps: number; parted_at: [number, number] | null; cluster_steps: number } | null;
+  wall_s: number | null;
+  vs_previous?: "same" | "differs" | null;
+  previous?: string | null;
+  vs_rehearsal?: "same" | "differs" | null;
+}
+
+export interface HistoryRun {
+  id: string;
+  op: Op;
+  mode: Mode;
+  started?: string;
+  device?: string;
+  gpu?: string;
+  llama_build?: string;
+  recorded_at?: string;
+  done: boolean;
+  error?: string;
+  configs: HistoryConfig[];
+  quantize?: { sha256: string | null; seconds: number | null; bytes: number | null; match: boolean | null; tensors: number;
+    vs_previous?: "same" | "differs" | null; previous?: string | null };
+  kind?: "rehearsal";
+  file?: string;
+}
+
+export interface ClusterRef {
+  id: string;
+  kind: "cluster";
+  op: Op;
+  config: ConfigKey;
+  label: string;
+  run_id: string;
+  valid: boolean;
+  error_type: string;
+  n_steps: number;
+  fingerprint: string | null;
+  classes: [number, number, string][];
+}
+
+export interface History {
+  runs: HistoryRun[];
+  references: (ClusterRef | HistoryRun)[];
+  summary: { op: Op; config?: ConfigKey; label: string; runs: number; distinct: number; pass?: number;
+    same_as_rehearsal?: number; match?: number }[];
+  dir: string;
+}
+
+/** A finished run's events (the history's /api/trace), folded the way the stream folds them. */
+export function foldEvents(events: any[]): RunState {
+  const s = events.reduce(reduce, { ...EMPTY, status: "running" } as RunState);
+  return s.status === "running" ? { ...s, status: "error", error: "The run stopped before the end." } : s;
 }
 
 // ---------------------------------------------------------------- the event stream of one operation

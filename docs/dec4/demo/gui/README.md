@@ -29,6 +29,8 @@ at the same position.
 | Formats and repairs | mean KL from BF16; R2b bit budgets; R3 export checks | `results/m3/kl_cuda_*.json`, `r2b_check_*.json`, `r3_export_*.json` |
 | Registered tests | H1 families, RQ2 contrasts, RQ3 | `results/m3/h1_holdout.json`, `rq2_holdout.json`, `rq3_holdout.json` |
 | Cost pipeline (295B) | the C4 pilot: counts, coverage, pooled timing, the CPU estimate; no repair-vs-Q4_0 cost | `results/m3/c4_pilot_summary.json`, `c4_cpu_estimate.json` |
+| Trace and signals | one BF16 vs Q4_0 run as a step timeline (prompt build, prefill, decode, tool calls) and per-configuration latency, throughput, tokens, context | a live run's `events.jsonl`, or the rehearsal |
+| Run history | every live run made here; episode fingerprints against the previous run, the rehearsal and the cluster's run | `gui/history.py`, `runs/demo_gui/*/*/events.jsonl` |
 
 ## Live operations
 
@@ -43,6 +45,18 @@ llama-server. Output goes to `runs/demo_gui/` (not tracked).
 - **repair:** Q4_0, then Q4_0 + R1 (`damage_0p6b`, repair `r1`, constraint `free`), about 20 s. The two specs
   differ only in `repair` and `constraint` (`runs.py` checks this). No timing or token counts are sent or saved for
   this operation: a repair-vs-Q4_0 cost is a confirmatory RQ4 claim, filed on OSF first.
+
+Each live run also writes its events to `runs/demo_gui/<op>/<time>/events.jsonl`, beside the step logs; the
+break run's step events carry a wall-clock span (`span`: start and end of the generate call, and when the step was
+logged after its tool calls, in seconds from the episode's start). Repair runs are written without timing or tokens.
+
+## Run history and fingerprints
+
+`gui/history.py` reads those files back (`/api/history`, `/api/trace?id=<op>/<time>`). An episode's fingerprint is
+SHA-256 over its steps in order, each step's `[turn, step, prompt_tokens_sha256, raw_text]` as compact JSON. Every
+live run is compared, configuration by configuration, with the previous complete run of the same operation, with
+the rehearsal file, and with the cluster's recorded run of the same spec (how many leading steps are identical).
+Runs made before this was added have no `events.jsonl` and are not listed.
 
 All three are development demonstrations, not study data. Each has a rehearsal beside the demo
 (`live_rehearsal.jsonl`, `repair_rehearsal.jsonl`, `quantize_rehearsal.jsonl`), replayed when the live run is

@@ -63,7 +63,7 @@ OPERATIONS = {"break": ["bf16", "q4_0"], "repair": ["q4_0", "r1"]}
 # replay files written by live_episode.py label configurations "BF16" / "Q4_0"
 LABEL_TO_KEY = {"BF16": "bf16", "Q4_0": "q4_0", "Q4_0 + R1": "r1"}
 COST_FIELDS = ("prompt_tokens", "completion_tokens", "ttft_ms", "decode_ms", "latency_ms", "probe_ms",
-               "probe_prompt_tokens", "load_s", "wall_s", "energy_j", "peak_gpu_mib")
+               "probe_prompt_tokens", "load_s", "wall_s", "energy_j", "peak_gpu_mib", "span")
 
 
 class Cancelled(Exception):
@@ -179,6 +179,20 @@ def strip_cost(ev: dict) -> dict:
     return ev
 
 
+def _recorded(op: str, run_dir: str, emit: Callable[[dict], None]) -> Callable[[dict], None]:
+    """Keep every event of a live run in its run directory too (events.jsonl, beside the step logs): the run history
+    (gui/history.py) reads these files. Repair runs are written without timing or token counts, as on screen."""
+    os.makedirs(run_dir, exist_ok=True)
+    path = os.path.join(run_dir, "events.jsonl")
+
+    def rec(ev: dict) -> None:
+        line = strip_cost(dict(ev)) if op == "repair" and ev["kind"] in ("step", "config", "episode") else ev
+        with open(path, "a") as f:
+            f.write(json.dumps(line, ensure_ascii=False) + "\n")
+        emit(ev)
+    return rec
+
+
 # ---------------------------------------------------------------- live: one episode per configuration
 def _specs(keys: list[str]):
     sys.path.insert(0, ROOT)
@@ -222,13 +236,14 @@ def live_episodes(op: str, emit: Callable[[dict], None], cancel: threading.Event
     device, gpu = le._device()
     s0 = next(iter(specs.values()))
     out_dir = os.path.join(OUT, op, time.strftime("%Y%m%d-%H%M%S"))
-    os.makedirs(out_dir, exist_ok=True)
+    emit = _recorded(op, out_dir, emit)
     emit({"kind": "header", "op": op, "device": device.replace("this laptop (", "").rstrip(")"), "gpu": gpu,
           "llama_build": llama_build(), "task": ex["task"], "benchmark": DOMAIN, "seed": s0.seed,
           "decoding": s0.decoding, "recorded_at": time.strftime("%Y-%m-%d %H:%M"),
           "configs": [{"config": k, "label": CONFIGS[k]["label"], "experiment": CONFIGS[k]["experiment"],
                        "run_id": specs[k].run_id, "variant": specs[k].variant, "repair": specs[k].repair,
-                       "constraint": specs[k].constraint, "model_file": files[k]} for k in keys]})
+                       "constraint": specs[k].constraint, "model_file": files[k],
+                       "ctx": int(specs[k].server.get("ctx", 40960))} for k in keys]})
     for key in keys:
         spec = specs[key]
         path = os.path.join(MODELS, files[key])
@@ -245,22 +260,33 @@ def live_episodes(op: str, emit: Callable[[dict], None], cancel: threading.Event
                   "grammar": spec.constraint != "none"})
             be = Backend(srv, spec.decoding, thinking=spec.thinking, fmt=fmt)
             generate = be.generate
+            # wall-clock span of each step, seconds from the episode's start (the trace view): the generate call
+            # (prompt build, tokenize, then llama-server's prefill and decode), then the tool calls bfcl's executor
+            # runs before the step is logged
+            clock = {"t0": 0.0, "start": 0.0, "end": 0.0}
 
             def gen(*args, _k=key, **kw):
                 if cancel.is_set():
                     raise Cancelled()
                 emit({"kind": "phase", "config": _k, "phase": "generating"})
-                return generate(*args, **kw)
+                clock["start"] = time.time() - clock["t0"]
+                try:
+                    return generate(*args, **kw)
+                finally:
+                    clock["end"] = time.time() - clock["t0"]
 
             be.generate = gen
             logger = StepLogger(out_dir, spec.run_id)
 
             def log_step(row, _k=key, _logger=logger) -> None:
+                logged = time.time() - clock["t0"]
                 _logger(row)                                     # classify (C6) and write the JSONL line (C5)
                 r = row.to_dict()
                 r["backend"] = gpu.lower()                       # the spec says cuda; it ran on this GPU
+                r["span"] = {"start": round(clock["start"], 4), "end": round(clock["end"], 4), "logged": round(logged, 4)}
                 emit({"kind": "step", "config": _k, **r})
 
+            clock["t0"] = time.time()
             ep = run_episode(spec, task, be, gfn, log_step)
             logger.finish(ep)
         emit({"kind": "episode", "config": key, **ep.to_dict(), "backend": gpu.lower()})
@@ -277,6 +303,7 @@ def live_quantize(emit: Callable[[dict], None], cancel: threading.Event) -> None
     dst = os.path.join(out_dir, Q4_FILE)
     if os.path.exists(dst):
         os.remove(dst)
+    emit = _recorded("quantize", os.path.join(out_dir, time.strftime("%Y%m%d-%H%M%S")), emit)
     emit({"kind": "header", "op": "quantize", "device": le._device()[0].replace("this laptop (", "").rstrip(")"),
           "llama_build": llama_build(), "recorded_at": time.strftime("%Y-%m-%d %H:%M"),
           "command": f"llama-quantize --pure {BF16_FILE} {Q4_FILE} Q4_0"})
@@ -373,15 +400,13 @@ def _emit_main(op: str) -> None:
 
 
 # ---------------------------------------------------------------- the stream the server sends
-def stream(op: str, mode: str, cancel: threading.Event) -> Iterator[dict]:
-    """Events for one operation, live or replayed, with the comparison to the cluster attached. Runs the live
-    operation in a worker thread so the server can notice a closed browser between events."""
-    import queue
-    q: "queue.Queue" = queue.Queue()
-    cl = cluster_runs() if op != "quantize" else {}
+def decorator(op: str, mode: str, cl: Optional[dict] = None) -> Callable[[dict], dict]:
+    """What the screen gets on top of a run's own events: the mode, the task, the cluster's step at the same point,
+    and no timing or token counts for a repair run. Used for the stream and for runs read back from the history."""
+    cl = cl if cl is not None else (cluster_runs() if op != "quantize" else {})
     state: dict = {}
 
-    def emit(ev: dict) -> None:
+    def dec(ev: dict) -> dict:
         ev["mode"] = mode
         if ev["kind"] == "header":
             ev["task_info"] = task_info() if op != "quantize" else None
@@ -392,7 +417,19 @@ def stream(op: str, mode: str, cancel: threading.Event) -> Iterator[dict]:
             ev["cluster_verdict"] = cl[ev["config"]]["verdict"]
         if op == "repair" and ev["kind"] in ("step", "config", "episode"):
             ev = strip_cost(ev)
-        q.put(ev)
+        return ev
+    return dec
+
+
+def stream(op: str, mode: str, cancel: threading.Event) -> Iterator[dict]:
+    """Events for one operation, live or replayed, with the comparison to the cluster attached. Runs the live
+    operation in a worker thread so the server can notice a closed browser between events."""
+    import queue
+    q: "queue.Queue" = queue.Queue()
+    dec = decorator(op, mode)
+
+    def emit(ev: dict) -> None:
+        q.put(dec(ev))
 
     def work() -> None:
         try:
@@ -418,6 +455,20 @@ def stream(op: str, mode: str, cancel: threading.Event) -> Iterator[dict]:
 
 
 # ---------------------------------------------------------------- replay
+def normalize(op: str, ev: dict) -> dict:
+    """Files from live_episode.py (the terminal demo's rehearsal) carry labels instead of configuration keys and
+    their own header; bring them to this module's events."""
+    if "label" in ev and "config" not in ev:
+        ev["config"] = LABEL_TO_KEY[ev.pop("label")]
+    if ev["kind"] == "header" and "configs" not in ev and op != "quantize":
+        ev = {"kind": "header", "op": op, "device": ev["device"].replace("this laptop (", "").rstrip(")"),
+              "gpu": ev["gpu"], "llama_build": ev["llama_build"], "task": ev["task"], "benchmark": ev["benchmark"],
+              "seed": ev["seed"], "decoding": ev["decoding"], "recorded_at": ev["recorded_at"],
+              "configs": [{"config": k, "label": CONFIGS[k]["label"], "experiment": CONFIGS[k]["experiment"]}
+                          for k in OPERATIONS[op]]}
+    return ev
+
+
 def replay(op: str, emit: Callable[[dict], None], cancel: threading.Event) -> None:
     """Replay a saved run with its own pacing (the recorded seconds per step for 'break'; a fixed pace where
     timing is not shown). Old files from live_episode.py carry labels instead of configuration keys."""
@@ -430,11 +481,9 @@ def replay(op: str, emit: Callable[[dict], None], cancel: threading.Event) -> No
             raise Cancelled()
         if not line.strip():
             continue
-        ev = json.loads(line)
+        ev = normalize(op, json.loads(line))
         if ev["kind"] == "done":            # emitted once, below
             continue
-        if "label" in ev and "config" not in ev:
-            ev["config"] = LABEL_TO_KEY[ev.pop("label")]
         kind = ev["kind"]
         if op == "quantize":
             t = ev.pop("t", None)
@@ -443,12 +492,6 @@ def replay(op: str, emit: Callable[[dict], None], cancel: threading.Event) -> No
             last_t = t
             emit(ev)
             continue
-        if kind == "header" and "configs" not in ev:    # live_episode.py's header
-            ev = {"kind": "header", "op": op, "device": ev["device"].replace("this laptop (", "").rstrip(")"),
-                  "gpu": ev["gpu"], "llama_build": ev["llama_build"], "task": ev["task"], "benchmark": ev["benchmark"],
-                  "seed": ev["seed"], "decoding": ev["decoding"], "recorded_at": ev["recorded_at"],
-                  "configs": [{"config": k, "label": CONFIGS[k]["label"], "experiment": CONFIGS[k]["experiment"]}
-                              for k in OPERATIONS[op]]}
         if kind == "config":
             emit({"kind": "phase", "config": ev["config"], "phase": "loading", "model_file": ev.get("model_file")})
             time.sleep(min(2.0, ev.get("load_s", 1.0)))

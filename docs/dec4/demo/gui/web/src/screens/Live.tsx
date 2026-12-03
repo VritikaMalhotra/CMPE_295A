@@ -44,7 +44,7 @@ function SpecLine({ task, run }: { task?: TaskInfo; run: RunState }) {
 }
 
 // ---------------------------------------------------------------- break: BF16 vs Q4_0
-export function BreakScreen({ status, run, data }: { status?: Status; run: RunApi; data?: Data }) {
+export function BreakScreen({ status, run, data, openTrace }: { status?: Status; run: RunApi; data?: Data; openTrace: (id: string) => void }) {
   const [sel, setSel] = useState<{ key: ConfigKey; step: Step } | null>(null);
   const task = run.state.header?.task_info ?? data?.record?.task_info;
   const s = run.state;
@@ -56,13 +56,13 @@ export function BreakScreen({ status, run, data }: { status?: Status; run: RunAp
       <ErrorLine run={s} onReplay={() => run.start("replay")} />
       {task && <Lanes task={task} lanes={lanesFor(s, ["bf16", "q4_0"])} showTiming mode={s.mode}
         selected={sel && { key: sel.key, turn: sel.step.turn, step: sel.step.step }} onSelect={(key, step) => setSel({ key, step })} />}
-      {s.status === "done" && <BreakSummary run={s} />}
+      {s.status === "done" && <BreakSummary run={s} openTrace={openTrace} />}
       <StepDrawer sel={sel} onClose={() => setSel(null)} showTiming side={sel?.key === "bf16" ? "right" : "left"} />
     </Screen>
   );
 }
 
-function BreakSummary({ run }: { run: RunState }) {
+function BreakSummary({ run, openTrace }: { run: RunState; openTrace: (id: string) => void }) {
   const a = run.lanes.bf16?.episode, b = run.lanes.q4_0?.episode;
   if (!a || !b) return null;
   const cv = run.header?.cluster_verdicts;
@@ -73,6 +73,8 @@ function BreakSummary({ run }: { run: RunState }) {
         Same task, same seed: BF16 {a.valid ? "passes" : "fails"}, Q4_0 {b.valid ? "passes" : `fails (${b.error_type})`}.
         {same ? " The cluster's recorded runs of the same two specs got the same verdicts." : " The cluster's recorded runs got different verdicts."}
         {" "}Click any step for its raw output, the parsed call, the classifier's rule and the cluster's step at the same position.
+        {" "}<button type="button" onClick={() => openTrace(run.outDir ? run.outDir.split("/").slice(-2).join("/") : "rehearsal/break")}
+          className="font-semibold text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink">See where each step's time went</button>.
       </Note>
     </motion.div>
   );

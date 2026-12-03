@@ -77,6 +77,13 @@ The two new segments add about 1:20 to a 13-minute track, which leaves almost no
   text. That is what H2 predicted; the registered results are on the right." The screen shows no timing: repair
   costs are RQ4, filed on OSF first.
 
+Two more screens, under **Diagnostics** after the results, are not in the track; open them for questions about
+reproducibility or where the time goes:
+- *Trace and signals:* one BF16 vs Q4_0 run as a step timeline (prompt build, prefill, decode, tool calls), with
+  per-configuration latency, throughput, tokens and context. The latest live run, or the rehearsal.
+- *Run history:* every live run made in the GUI, with an episode fingerprint (SHA-256 over each step's prompt
+  token ids and output), compared with the previous run, the rehearsal and the cluster's run.
+
 ## Talk track (about 13 min; a 15-min live slot leaves about 2 min for questions)
 
 The same track works live and as a recording. Shots stay in pipeline order, because the order itself shows how the
