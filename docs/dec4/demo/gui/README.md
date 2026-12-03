@@ -6,8 +6,31 @@ laptop, and the result screens. It is the same material as the terminal demo (`d
 
 ```bash
 .venv/bin/python docs/dec4/demo/gui/server.py      # live runs + replays; opens http://127.0.0.1:8295/
-python3 docs/dec4/demo/gui/server.py               # replays only (no testbed environment needed)
+python3 docs/dec4/demo/gui/server.py               # replays only (needs PyYAML, not the testbed environment)
 ```
+
+The recording script for the three presenters: `docs/dec4/demo/RECORDING_SCRIPT.md`.
+
+## Run it on your own laptop (replay)
+
+Every screen works on any laptop with Python 3.10 or newer and PyYAML; the page is prebuilt, so Node is not
+needed. The live operations need the testbed environment, llama.cpp and the model files (RUNBOOK, "Live-run
+setup"), which only the presenting Mac has; on another laptop each live screen replays its rehearsal (`P`).
+
+```bash
+git clone --branch dec4-yashashav https://github.com/VritikaMalhotra/CMPE_295A.git
+cd CMPE_295A                    # in an existing clone instead: git fetch origin && git switch dec4-yashashav
+python3 -m venv ~/demo-gui-env && ~/demo-gui-env/bin/python -m pip install pyyaml
+~/demo-gui-env/bin/python docs/dec4/demo/gui/server.py         # opens http://127.0.0.1:8295/
+```
+
+On Windows: `py -m venv %USERPROFILE%\demo-gui-env`, then `%USERPROFILE%\demo-gui-env\Scripts\python -m pip install
+pyyaml` and `%USERPROFILE%\demo-gui-env\Scripts\python docs\dec4\demo\gui\server.py` (not tried on Windows).
+
+What to expect: the terminal says "live runs unavailable, replays only", which is right for a rehearsal laptop. On
+a live screen press `P`: the run replays from the rehearsal file and the screen says REPLAY with its date. Run
+history lists no runs (it shows the runs made on that laptop) and five reference records. Stop the server with
+Ctrl-C.
 
 Keys: `←` `→` (or a clicker's PageUp/PageDown) move between screens; on a live screen `R` runs live and `P` replays
 the rehearsal. Click any step for its raw output, parsed call, tool result, classifier rule and the cluster's step

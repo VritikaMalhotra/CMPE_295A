@@ -2,7 +2,7 @@
 """Dec 4 demo GUI: serves the built web app (dist/) and its API on http://127.0.0.1:8295, then opens it.
 
     .venv/bin/python docs/dec4/demo/gui/server.py           # live runs on this laptop, and the replays
-    python3 docs/dec4/demo/gui/server.py                    # replays only (no testbed environment needed)
+    python3 docs/dec4/demo/gui/server.py                    # replays only (needs PyYAML, not the testbed environment)
     .venv/bin/python docs/dec4/demo/gui/server.py --no-open --port 8296
 
 Standard library only (plus PyYAML for the result screens). The page is a static build of docs/dec4/demo/gui/web
@@ -38,6 +38,9 @@ import history  # noqa: E402
 import runs  # noqa: E402
 
 DIST = os.path.join(HERE, "dist")
+# the page's own file types, set here: on Windows, guess_type reads the registry, which can map .js to text/plain
+for _ext, _type in ((".js", "text/javascript"), (".css", "text/css"), (".woff2", "font/woff2"), (".svg", "image/svg+xml")):
+    mimetypes.add_type(_type, _ext)
 RUN_LOCK = threading.Lock()          # one operation at a time (live or replay): one model on the GPU, one screen
 
 
@@ -144,6 +147,11 @@ def main() -> None:
     print(f"demo GUI on {url}")
     print("  live runs: available" if caps["live"] else "  live runs unavailable, replays only:\n    - "
           + "\n    - ".join(caps["reasons"]))
+    try:
+        import yaml  # noqa: F401
+    except ImportError:
+        print("  PyYAML missing: the Config and registry and Cost pipeline screens will not load;\n"
+              "    see 'Run it on your own laptop' in docs/dec4/demo/gui/README.md")
     if not os.path.isfile(os.path.join(DIST, "index.html")):
         print("  no build in docs/dec4/demo/gui/dist: cd docs/dec4/demo/gui/web && npm ci && npm run build")
     if not a.no_open:

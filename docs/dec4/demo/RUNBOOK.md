@@ -44,7 +44,9 @@ of work from each team member; (4) the contribution of each team member to the e
 
 ## GUI variant: the same track in one window
 
-`docs/dec4/demo/gui/` (README there) is a local web app with a screen per shot and three live operations. It reads
+`docs/dec4/demo/gui/` (README there) is a local web app with a screen per shot and three live operations. The
+script for recording the track with it, three presenters on Zoom: `docs/dec4/demo/RECORDING_SCRIPT.md`. The GUI
+numbers turns from 1, the terminal from 0: the lines below say turn 1 and turn 3 where the GUI shows turn 2 and 4. It reads
 the same files as `demo.py` and runs the same code path as `live_episode.py`; the terminal commands below stay the
 fallback. Whether to present from the GUI or the terminal is the team's choice.
 
@@ -62,7 +64,7 @@ fallback. Whether to present from the GUI or the terminal is the team's choice.
 | Shot 2 | Config and registry | **Expand and hash**: the hash and its row in the pre-registration |
 | Shot 3 | Runs on the cluster | — |
 | *new, optional, about 0:20* | Quantize | `R`: the 4-bit file made here has the cluster file's SHA-256 |
-| Shot 4 | BF16 vs Q4_0 | `R` (about 25 s); then click Q4_0's turn-2 step for the details drawer |
+| Shot 4 | BF16 vs Q4_0 | `R` (about 25 s); then click Q4_0's turn-4 step (malformed) for the details drawer |
 | Shot 5 | The cluster's runs | — |
 | Shot 6 † | Failure classes | proposed classes are marked; no κ is shown |
 | *new, optional, about 1:00* | Repair R1 | `R` (about 20 s); then the panel of registered results below the lanes |
