@@ -30,6 +30,7 @@ at the same position.
 | Registered tests | H1 families, RQ2 contrasts, RQ3 | `results/m3/h1_holdout.json`, `rq2_holdout.json`, `rq3_holdout.json` |
 | Cost pipeline (295B) | the C4 pilot: counts, coverage, pooled timing, the CPU estimate; no repair-vs-Q4_0 cost | `results/m3/c4_pilot_summary.json`, `c4_cpu_estimate.json` |
 | Trace and signals | one BF16 vs Q4_0 run as a step timeline (prompt build, prefill, decode, tool calls) and per-configuration latency, throughput, tokens, context | a live run's `events.jsonl`, or the rehearsal |
+| **Token view** (live) | the break run again with llama-server's top-5 token probabilities: the first token where BF16 and Q4_0 part, and every generated token shaded by its probability | `gui/runs.py` (operation `confidence`) |
 | Run history | every live run made here; episode fingerprints against the previous run, the rehearsal and the cluster's run | `gui/history.py`, `runs/demo_gui/*/*/events.jsonl` |
 
 ## Live operations
@@ -42,6 +43,11 @@ llama-server. Output goes to `runs/demo_gui/` (not tracked).
   (`90d6e31f…`, from the `.sha256` copied with the model).
 - **break:** BF16 (`ref_qwen3_0p6b`), then Q4_0 (`h1_qwen3_0p6b_q4_0`), about 25 s. Same steps on every run on
   this laptop and llama.cpp build; identical to the cluster's run until the first sampled token differs.
+- **confidence:** the break run again, with `n_probs: 5` added to each `/completion` request (in the child process
+  only; `testbed/backends.py` is not changed) and the returned `completion_probabilities` kept per step. These are
+  the model's probabilities before temperature and the top-k/top-p cut. Asking for them does not change which
+  token is sampled: the screen checks each episode's fingerprint against the break rehearsal's (equal on this
+  laptop). It is a separate operation because it adds about 4% to decode time, and the break screen shows timing.
 - **repair:** Q4_0, then Q4_0 + R1 (`damage_0p6b`, repair `r1`, constraint `free`), about 20 s. The two specs
   differ only in `repair` and `constraint` (`runs.py` checks this). No timing or token counts are sent or saved for
   this operation: a repair-vs-Q4_0 cost is a confirmatory RQ4 claim, filed on OSF first.
@@ -59,9 +65,9 @@ the rehearsal file, and with the cluster's recorded run of the same spec (how ma
 Runs made before this was added have no `events.jsonl` and are not listed.
 
 All three are development demonstrations, not study data. Each has a rehearsal beside the demo
-(`live_rehearsal.jsonl`, `repair_rehearsal.jsonl`, `quantize_rehearsal.jsonl`), replayed when the live run is
+(`live_rehearsal.jsonl`, `repair_rehearsal.jsonl`, `quantize_rehearsal.jsonl`, `confidence_rehearsal.jsonl`), replayed when the live run is
 unavailable or on request; the screen then says REPLAY with the rehearsal's date and machine. Re-record with
-`.venv/bin/python docs/dec4/demo/gui/runs.py --save <quantize|repair> <file>` (`live_episode.py --save` for break).
+`.venv/bin/python docs/dec4/demo/gui/runs.py --save <quantize|repair|confidence> <file>` (`live_episode.py --save` for break).
 
 ## Building the page
 

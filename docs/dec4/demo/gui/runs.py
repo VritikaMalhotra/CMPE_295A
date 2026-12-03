@@ -12,12 +12,16 @@ calls with bfcl-eval's executor and checks the episode, `StepLogger` classifies 
     repair     Q4_0, then Q4_0 + R1 (damage_0p6b, repair r1, constraint free): the same Q4_0 file and seed,
                with the tool-call grammar. Timing and token counts are not sent for this operation: a
                repair-vs-Q4_0 cost is a confirmatory RQ4 claim, filed on OSF first and measured on the cost set.
+    confidence the break run again, also asking llama-server for the top-5 probabilities of every generated token
+               (n_probs): where the two models' outputs part, and how sure each was. A separate operation so the
+               timed break run is unchanged; the steps must equal the break rehearsal's (fingerprint on screen).
 
 The rehearsal files beside this demo are replayed when the live run is unavailable (or on request), with the
 mode on every event so the screen can say REPLAY. Save new rehearsals with:
 
     .venv/bin/python docs/dec4/demo/gui/runs.py --save quantize docs/dec4/demo/quantize_rehearsal.jsonl
     .venv/bin/python docs/dec4/demo/gui/runs.py --save repair docs/dec4/demo/repair_rehearsal.jsonl
+    .venv/bin/python docs/dec4/demo/gui/runs.py --save confidence docs/dec4/demo/confidence_rehearsal.jsonl
 
 This is a demonstration, not study data: a development task, this machine's llama.cpp build and GPU, output under
 runs/demo_gui/ (not tracked by git).
@@ -46,11 +50,15 @@ DOMAIN = "bfcl_multi_turn_base"
 TASK_FILE = os.path.join(DEMO, "recorded", "task_multi_turn_base_122.json")
 REHEARSAL = {"break": os.path.join(DEMO, "live_rehearsal.jsonl"),
              "repair": os.path.join(DEMO, "repair_rehearsal.jsonl"),
-             "quantize": os.path.join(DEMO, "quantize_rehearsal.jsonl")}
+             "quantize": os.path.join(DEMO, "quantize_rehearsal.jsonl"),
+             "confidence": os.path.join(DEMO, "confidence_rehearsal.jsonl")}
 MODELS = os.environ.get("TESTBED_MODELS", os.path.expanduser("~/models/gguf/cmpe295"))
 LLAMA = os.environ.get("LLAMA_DEMO_BIN", "llama-server")
 QUANTIZE = os.environ.get("LLAMA_QUANTIZE_BIN", "llama-quantize")
 OUT = os.path.join(ROOT, "runs", "demo_gui")
+# top-k token probabilities per generated token (llama-server's n_probs): the "confidence" operation only, so the
+# timed break run stays as it was (asking for them adds about 4% to decode time on this laptop)
+N_PROBS = 5
 BF16_FILE, Q4_FILE = "Qwen3-0.6B-BF16.gguf", "Qwen3-0.6B-Q4_0-pure.gguf"
 
 # configuration key -> label on screen, the study experiment that defines it, colour slot on screen
@@ -59,7 +67,7 @@ CONFIGS = {
     "q4_0": {"label": "Q4_0", "experiment": "h1_qwen3_0p6b_q4_0"},
     "r1": {"label": "Q4_0 + R1", "experiment": "damage_0p6b"},
 }
-OPERATIONS = {"break": ["bf16", "q4_0"], "repair": ["q4_0", "r1"]}
+OPERATIONS = {"break": ["bf16", "q4_0"], "repair": ["q4_0", "r1"], "confidence": ["bf16", "q4_0"]}
 # replay files written by live_episode.py label configurations "BF16" / "Q4_0"
 LABEL_TO_KEY = {"BF16": "bf16", "Q4_0": "q4_0", "Q4_0 + R1": "r1"}
 COST_FIELDS = ("prompt_tokens", "completion_tokens", "ttft_ms", "decode_ms", "latency_ms", "probe_ms",
@@ -223,7 +231,7 @@ def _specs(keys: list[str]):
 
 def live_episodes(op: str, emit: Callable[[dict], None], cancel: threading.Event) -> None:
     sys.path.insert(0, ROOT)
-    from testbed import prompt_formats
+    from testbed import backends, prompt_formats
     from testbed.adapter import load_bfcl_multi_turn
     from testbed.backends import Backend, LlamaServer, ServerConfig
     from testbed.grammar import grammars_for
@@ -259,6 +267,7 @@ def live_episodes(op: str, emit: Callable[[dict], None], cancel: threading.Event
                   "sha256": digest, "sha_ok": digest == side, "load_s": time.time() - t0,
                   "grammar": spec.constraint != "none"})
             be = Backend(srv, spec.decoding, thinking=spec.thinking, fmt=fmt)
+            probs = _ask_probs(be, backends) if op == "confidence" else None
             generate = be.generate
             # wall-clock span of each step, seconds from the episode's start (the trace view): the generate call
             # (prompt build, tokenize, then llama-server's prefill and decode), then the tool calls bfcl's executor
@@ -284,6 +293,8 @@ def live_episodes(op: str, emit: Callable[[dict], None], cancel: threading.Event
                 r = row.to_dict()
                 r["backend"] = gpu.lower()                       # the spec says cuda; it ran on this GPU
                 r["span"] = {"start": round(clock["start"], 4), "end": round(clock["end"], 4), "logged": round(logged, 4)}
+                if probs is not None:
+                    r["probs"] = probs.pop("last", None)
                 emit({"kind": "step", "config": _k, **r})
 
             clock["t0"] = time.time()
@@ -291,6 +302,33 @@ def live_episodes(op: str, emit: Callable[[dict], None], cancel: threading.Event
             logger.finish(ep)
         emit({"kind": "episode", "config": key, **ep.to_dict(), "backend": gpu.lower()})
     emit({"kind": "done", "out_dir": os.path.relpath(out_dir, ROOT)})
+
+
+def _ask_probs(be, backends) -> dict:
+    """Ask llama-server for the top-N_PROBS token probabilities of every generated token (n_probs on /completion) and
+    keep them for the step. The study's Backend is not changed: this wraps its request body and the module's
+    response parser in this process only. The probabilities are the model's own, before temperature, top-k and
+    top-p; requesting them does not change which token is sampled (checked: same steps as the rehearsal)."""
+    holder: dict = {}
+    request = be._request
+
+    def req(*a, **kw):
+        out = request(*a, **kw)
+        out[4]["n_probs"] = N_PROBS
+        return out
+    be._request = req
+    parse = backends.parse_completion
+    if not getattr(parse, "_demo_probs", False):
+        def parse_and_keep(j, *a, **kw):
+            cp = j.get("completion_probabilities") or []
+            holder["last"] = [[t.get("token", ""), round(float(t.get("logprob", 0.0)), 4),
+                               [[x.get("token", ""), round(float(x.get("logprob", 0.0)), 4)] for x in t.get("top_logprobs", [])]]
+                              for t in cp]
+            return parse(j, *a, **kw)
+        parse_and_keep._demo_probs = True
+        parse_and_keep._holder = holder
+        backends.parse_completion = parse_and_keep
+    return backends.parse_completion._holder
 
 
 # ---------------------------------------------------------------- live: quantize on this laptop
@@ -403,8 +441,10 @@ def _emit_main(op: str) -> None:
 def decorator(op: str, mode: str, cl: Optional[dict] = None) -> Callable[[dict], dict]:
     """What the screen gets on top of a run's own events: the mode, the task, the cluster's step at the same point,
     and no timing or token counts for a repair run. Used for the stream and for runs read back from the history."""
+    import history
     cl = cl if cl is not None else (cluster_runs() if op != "quantize" else {})
     state: dict = {}
+    steps: dict = {}
 
     def dec(ev: dict) -> dict:
         ev["mode"] = mode
@@ -412,7 +452,13 @@ def decorator(op: str, mode: str, cl: Optional[dict] = None) -> Callable[[dict],
             ev["task_info"] = task_info() if op != "quantize" else None
             ev["cluster_verdicts"] = {k: v["verdict"] for k, v in cl.items()}
         if ev["kind"] == "step":
+            steps.setdefault(ev["config"], []).append({k: ev.get(k) for k in ("turn", "step", "prompt_tokens_sha256", "raw_text")})
             ev = with_cluster(ev, cl, state)
+        if ev["kind"] == "episode":
+            # the episode's fingerprint, and (token probabilities) the same run's fingerprint without them
+            ev["fingerprint"] = history.fingerprint(steps.get(ev["config"], []))
+            if op == "confidence":
+                ev["reference_fingerprint"] = history.rehearsal_fingerprint("break", ev["config"])
         if ev["kind"] == "episode" and ev["config"] in cl:
             ev["cluster_verdict"] = cl[ev["config"]]["verdict"]
         if op == "repair" and ev["kind"] in ("step", "config", "episode"):
@@ -523,7 +569,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--save", nargs=2, metavar=("OP", "JSONL"), help="run OP live and save it for replay")
     ap.add_argument("--write-task", action="store_true", help="write the recorded task excerpt from bfcl-eval")
-    ap.add_argument("--emit", choices=["quantize", "break", "repair"], help=argparse.SUPPRESS)  # server's child
+    ap.add_argument("--emit", choices=["quantize", "break", "repair", "confidence"], help=argparse.SUPPRESS)  # child
     a = ap.parse_args()
     if a.emit:
         _emit_main(a.emit)

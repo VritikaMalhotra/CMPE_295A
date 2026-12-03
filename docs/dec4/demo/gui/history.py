@@ -20,8 +20,10 @@ from typing import Optional
 
 import runs
 
-ID = re.compile(r"^(quantize|break|repair)/(\d{8}-\d{6})$")
-OPS = ("quantize", "break", "repair")
+ID = re.compile(r"^(quantize|break|repair|confidence)/(\d{8}-\d{6})$")
+OPS = ("quantize", "break", "repair", "confidence")
+# the rehearsal a live run is compared with: token probabilities are checked against the run without them
+REFERENCE = {"break": "break", "repair": "repair", "confidence": "break"}
 
 
 def fingerprint(steps: list[dict]) -> Optional[str]:
@@ -29,6 +31,14 @@ def fingerprint(steps: list[dict]) -> Optional[str]:
         return None
     rows = [[int(s["turn"]), int(s["step"]), s.get("prompt_tokens_sha256"), s.get("raw_text")] for s in steps]
     return hashlib.sha256(json.dumps(rows, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
+
+
+def rehearsal_fingerprint(op: str, config: str) -> Optional[str]:
+    path = runs.REHEARSAL.get(op)
+    if not path or not os.path.exists(path):
+        return None
+    steps = [e for e in _events(path, op) if e["kind"] == "step" and e.get("config") == config]
+    return fingerprint(_by_step(steps))
 
 
 def _events(path: str, op: str) -> list[dict]:
@@ -87,7 +97,8 @@ def history() -> dict:
     except Exception:            # the results file is missing: no comparison, the history still lists the runs
         cl = {}
     rows = []
-    for path in sorted(glob.glob(os.path.join(runs.OUT, "*", "*", "events.jsonl"))):
+    paths = glob.glob(os.path.join(runs.OUT, "*", "*", "events.jsonl"))
+    for path in sorted(paths, key=lambda p: (p.split(os.sep)[-2], p.split(os.sep)[-3])):     # by start time
         op, ts = path.split(os.sep)[-3], path.split(os.sep)[-2]
         if op not in OPS or not ID.match(f"{op}/{ts}"):
             continue
@@ -107,7 +118,7 @@ def history() -> dict:
                      "n_steps": len(steps), "fingerprint": fingerprint(steps),
                      "classes": [[int(s["turn"]), int(s["step"]), s["failure_class"]] for s in steps]})
     rehearsal_fp = {}
-    for op in ("break", "repair"):
+    for op in ("break", "repair", "confidence"):
         path = runs.REHEARSAL[op]
         if not os.path.exists(path):
             continue
@@ -134,7 +145,7 @@ def history() -> dict:
             prev = last.get(k)
             c["vs_previous"] = None if (not prev or not c["complete"]) else ("same" if prev["fp"] == c["fingerprint"] else "differs")
             c["previous"] = prev["id"] if prev else None
-            fp = rehearsal_fp.get(k)
+            fp = rehearsal_fp.get((REFERENCE[r["op"]], c["config"]))
             c["vs_rehearsal"] = None if (not fp or not c["complete"]) else ("same" if fp == c["fingerprint"] else "differs")
             if c["complete"]:
                 last[k] = {"fp": c["fingerprint"], "id": r["id"]}

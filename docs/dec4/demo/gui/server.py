@@ -12,7 +12,7 @@ API (all GET):
     /api/status                  what can run here (live or replay only, and why), llama.cpp build, rehearsals
     /api/data                    every result screen's data (gui/data.py; read from committed files)
     /api/registry                expand the demo experiment and recompute its hash (shot 2)
-    /api/stream?op=OP&mode=MODE  server-sent events of one operation: OP quantize | break | repair,
+    /api/stream?op=OP&mode=MODE  server-sent events of one operation: OP quantize | break | repair | confidence,
                                  MODE live | replay (gui/runs.py). One live run at a time; closing the
                                  page stops the run and its llama-server.
     /api/history                 every live run made here, compared with the cluster's record and the
@@ -102,8 +102,8 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def _stream(self, op: str, mode: str) -> None:
-        if op not in ("quantize", "break", "repair") or mode not in ("live", "replay"):
-            return self._json({"error": "op must be quantize|break|repair, mode live|replay"}, 400)
+        if op not in runs.REHEARSAL or mode not in ("live", "replay"):
+            return self._json({"error": "op must be quantize|break|repair|confidence, mode live|replay"}, 400)
         if mode == "live":
             caps = runs.capabilities()
             if not caps["live"]:

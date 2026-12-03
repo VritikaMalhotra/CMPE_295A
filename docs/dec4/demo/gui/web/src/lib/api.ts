@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 // ---------------------------------------------------------------- server types (docs/dec4/demo/gui/runs.py, data.py)
 export type Mode = "live" | "replay";
-export type Op = "quantize" | "break" | "repair";
+export type Op = "quantize" | "break" | "repair" | "confidence";
 export type ConfigKey = "bf16" | "q4_0" | "r1";
 
 export interface Status {
@@ -45,6 +45,8 @@ export interface Step {
   backend?: string;
   /** wall-clock seconds from the episode's start: generate call start/end, step logged (after the tool calls) */
   span?: { start: number; end: number; logged: number };
+  /** token probabilities (confidence operation): [token, logprob, top-5 [token, logprob]] per generated token */
+  probs?: [string, number, [string, number][]][];
   cluster?: { status: "same" | "differs" | "after"; failure_class: string | null; raw_text: string | null;
     decoded_calls: string[] | null };
 }
@@ -57,6 +59,8 @@ export interface Episode {
   n_steps: number;
   wall_s?: number;
   run_id: string;
+  fingerprint?: string;
+  reference_fingerprint?: string | null;
   cluster_verdict?: { valid: boolean; error_type: string };
 }
 

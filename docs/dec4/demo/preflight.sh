@@ -28,7 +28,7 @@ echo "GUI (docs/dec4/demo/gui):"
 check "GUI page built (gui/dist/index.html)" test -f docs/dec4/demo/gui/dist/index.html
 check "GUI result screens read their files" python3 -c "import sys; sys.path.insert(0, 'docs/dec4/demo/gui'); import data; sys.exit(any('error' in v for v in data.build().values()))"
 check "GUI run history reads (gui/history.py)" python3 -c "import sys; sys.path.insert(0, 'docs/dec4/demo/gui'); import history; history.history(); history.run_events('rehearsal/break')"
-check "GUI rehearsals (quantize, repair) for replay" test -f docs/dec4/demo/quantize_rehearsal.jsonl -a -f docs/dec4/demo/repair_rehearsal.jsonl
+check "GUI rehearsals (quantize, repair, confidence) for replay" test -f docs/dec4/demo/quantize_rehearsal.jsonl -a -f docs/dec4/demo/repair_rehearsal.jsonl -a -f docs/dec4/demo/confidence_rehearsal.jsonl
 note "port 8295 free (no GUI server running yet)" sh -c '! lsof -iTCP:8295 -sTCP:LISTEN'
 
 echo "live run (shot 4):"

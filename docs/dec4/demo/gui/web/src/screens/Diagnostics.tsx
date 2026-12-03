@@ -8,7 +8,7 @@ import { fmtInt, fnName, foldEvents, pct, useFetch } from "../lib/api";
 import { info, LANE_STYLE } from "../lib/classes";
 import { Missing, Screen } from "./Screen";
 
-const OP_NAME: Record<Op, string> = { break: "BF16 vs Q4_0", repair: "Repair R1", quantize: "Quantize" };
+const OP_NAME: Record<Op, string> = { break: "BF16 vs Q4_0", repair: "Repair R1", quantize: "Quantize", confidence: "Token probabilities" };
 const shortErr = (e?: string | null) => (e ?? "").replace(/^multi_turn:/, "");
 const median = (xs: number[]) => {
   const v = xs.filter((x) => Number.isFinite(x)).sort((a, b) => a - b);
@@ -496,7 +496,7 @@ function RunTable({ rows, openTrace, empty }: { rows: HistoryRun[]; openTrace: (
   );
 }
 
-const OP_ORDER: Op[] = ["quantize", "break", "repair"];
+const OP_ORDER: Op[] = ["quantize", "break", "repair", "confidence"];
 
 export function HistoryScreen({ openTrace, goLive }: { openTrace: (id: string) => void; goLive: () => void }) {
   const h = useFetch<History>("/api/history");
@@ -516,7 +516,7 @@ export function HistoryScreen({ openTrace, goLive }: { openTrace: (id: string) =
               <Button variant="secondary" onClick={goLive} icon={<ArrowRight size={15} aria-hidden />}>BF16 vs Q4_0</Button>
             </div>
           ) : (
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(250px,1fr))] gap-4">
               {groups.map((g) => {
                 const runsHere = chron.filter((r) => r.op === g.op);
                 return (
@@ -539,7 +539,7 @@ export function HistoryScreen({ openTrace, goLive }: { openTrace: (id: string) =
                                 {s.distinct === 1 ? (s.runs === 1 ? "1 output" : "identical every run") : `${s.distinct} different outputs`}
                               </span>
                             </div>
-                            <div className="mt-1.5 flex items-center justify-between gap-3">
+                            <div className="mt-1.5 flex flex-col items-start gap-1">
                               <span className="flex flex-wrap gap-[4px]" aria-label="runs, oldest first">
                                 {fps.map((fp, i) => (
                                   <Tip key={i} text={<>run {i + 1}: <span className="mono">{fp?.slice(0, 12)}</span>{fp === first ? "" : " (differs from run 1)"}</>}>

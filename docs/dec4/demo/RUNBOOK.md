@@ -81,6 +81,9 @@ Two more screens, under **Diagnostics** after the results, are not in the track;
 reproducibility or where the time goes:
 - *Trace and signals:* one BF16 vs Q4_0 run as a step timeline (prompt build, prefill, decode, tool calls), with
   per-configuration latency, throughput, tokens and context. The latest live run, or the rehearsal.
+- *Token view:* the BF16 vs Q4_0 run again with the top-5 token probabilities (a separate run, `R`, about 25 s;
+  no timing): the first token where the two outputs part, both models' top five there, and every generated token
+  shaded by its probability. A green line confirms the steps equal the run without probabilities.
 - *Run history:* every live run made in the GUI, with an episode fingerprint (SHA-256 over each step's prompt
   token ids and output), compared with the previous run, the rehearsal and the cluster's run.
 

@@ -1,7 +1,7 @@
 import * as Tooltip from "@radix-ui/react-tooltip";
 import {
   Binary, ChartColumnBig, ChartGantt, Cpu, FlaskConical, GitBranch, History, Layers, ListChecks, Map, Network, Server, ShieldCheck,
-  Tags, Wrench,
+  ScanSearch, Tags, Wrench,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ComponentType } from "react";
@@ -14,9 +14,10 @@ import { OverviewScreen } from "./screens/Overview";
 import { ClassesScreen, ClusterScreen, ConfigScreen, RecordScreen } from "./screens/Testbed";
 import { CostScreen, DamageScreen, KlScreen, TestsScreen } from "./screens/Results";
 import { HistoryScreen, TraceScreen } from "./screens/Diagnostics";
+import { ConfidenceScreen } from "./screens/Confidence";
 
 export type ScreenId = "overview" | "config" | "cluster" | "quantize" | "break" | "record" | "classes" | "repair"
-  | "damage" | "kl" | "tests" | "cost" | "trace" | "history";
+  | "damage" | "kl" | "tests" | "cost" | "trace" | "confidence" | "history";
 
 interface NavItem { id: ScreenId; label: string; icon: ComponentType<{ size?: number; className?: string }>; live?: Op }
 const NAV: { group: string; items: NavItem[] }[] = [
@@ -40,6 +41,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
   ] },
   { group: "Diagnostics", items: [
     { id: "trace", label: "Trace and signals", icon: ChartGantt },
+    { id: "confidence", label: "Token view", icon: ScanSearch, live: "confidence" },
     { id: "history", label: "Run history", icon: History },
   ] },
 ];
@@ -60,7 +62,7 @@ export default function App() {
   const [screen, go] = useHashScreen();
   const status = useFetch<Status>("/api/status");
   const data = useFetch<Data>("/api/data");
-  const runs = { quantize: useRun("quantize"), break: useRun("break"), repair: useRun("repair") };
+  const runs = { quantize: useRun("quantize"), break: useRun("break"), repair: useRun("repair"), confidence: useRun("confidence") };
   const [traceRun, setTraceRun] = useState<string | null>(null);
   const openTrace = (id: string) => { setTraceRun(id); go("trace"); };
   const anyRunning = Object.values(runs).some((r) => r.state.status === "running");
@@ -113,9 +115,10 @@ export default function App() {
       case "tests": return <TestsScreen data={d} />;
       case "cost": return <CostScreen data={d} />;
       case "trace": return <TraceScreen runId={traceRun} setRunId={setTraceRun} />;
+      case "confidence": return <ConfidenceScreen status={st} run={runs.confidence} />;
       case "history": return <HistoryScreen openTrace={openTrace} goLive={() => go("break")} />;
     }
-  }, [screen, data.data, status.data, anyRunning, runs.quantize.state, runs.break.state, runs.repair.state, traceRun]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [screen, data.data, status.data, anyRunning, runs.quantize.state, runs.break.state, runs.repair.state, runs.confidence.state, traceRun]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <Tooltip.Provider>
@@ -130,7 +133,7 @@ export default function App() {
 function Rail({ screen, go, status, running }: { screen: ScreenId; go: (s: ScreenId) => void; status?: Status; running: Record<string, string> }) {
   return (
     <nav className="flex min-h-0 flex-col bg-rail text-rail-ink" aria-label="Screens">
-      <div className="px-6 pb-4 pt-6 [@media(max-height:940px)]:pb-3 [@media(max-height:940px)]:pt-5">
+      <div className="px-6 pb-4 pt-6 [@media(max-height:1000px)]:pb-3 [@media(max-height:1000px)]:pt-5">
         <div className="flex items-center gap-2.5">
           <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden>
             <rect x="3" y="8" width="26" height="5" rx="2.5" fill="var(--color-bf16)" />
@@ -138,7 +141,7 @@ function Rail({ screen, go, status, running }: { screen: ScreenId; go: (s: Scree
           </svg>
           <span className="text-[17px] font-bold leading-tight">Quantization testbed</span>
         </div>
-        <p className="mt-2 text-[14px] leading-snug text-rail-muted [@media(max-height:940px)]:hidden">Where 4-bit quantization breaks small tool-calling agents, and which repairs fix it</p>
+        <p className="mt-2 text-[14px] leading-snug text-rail-muted [@media(max-height:1000px)]:hidden">Where 4-bit quantization breaks small tool-calling agents, and which repairs fix it</p>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
         {NAV.map((g) => (
@@ -153,7 +156,7 @@ function Rail({ screen, go, status, running }: { screen: ScreenId; go: (s: Scree
                   <li key={it.id}>
                     <a href={`#/${it.id}`} onClick={(e) => { e.preventDefault(); go(it.id); }}
                       aria-current={active ? "page" : undefined}
-                      className={cx("flex h-9 items-center gap-3 rounded-lg px-3 text-[15px] transition-colors duration-150 [@media(max-height:940px)]:h-8",
+                      className={cx("flex h-9 items-center gap-3 rounded-lg px-3 text-[15px] transition-colors duration-150 [@media(max-height:1000px)]:h-8",
                         active ? "bg-rail-2 text-white font-semibold" :"text-rail-ink/85 hover:bg-rail-2/70 hover:text-white")}>
                       <Icon size={17} className={active ? "text-white" : "text-rail-muted"} />
                       <span className="flex-1 truncate">{it.label}</span>
@@ -178,7 +181,7 @@ function Rail({ screen, go, status, running }: { screen: ScreenId; go: (s: Scree
           {status ? (status.live ? "Live runs ready on this laptop" : "Replays only on this machine") : "Checking this laptop…"}
         </div>
         {status && <div className="mt-1">{status.device} · {status.gpu} · llama.cpp {status.llama_build?.replace(/^.*\(build (\d+).*$/, "build $1") ?? "missing"}</div>}
-        <div className="mt-2.5 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1.5 [@media(max-height:940px)]:hidden">
+        <div className="mt-2.5 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1.5 [@media(max-height:1000px)]:hidden">
           <span className="flex gap-1"><Kbd>←</Kbd><Kbd>→</Kbd></span><span>move between screens</span>
           <span className="flex gap-1"><Kbd>R</Kbd><Kbd>P</Kbd></span><span>run live · replay</span>
         </div>
