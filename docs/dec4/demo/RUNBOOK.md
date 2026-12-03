@@ -1,6 +1,7 @@
 # Dec 4 demo: runbook
 
-Storyboard: `docs/dec4/demo_storyboard.md`. Shot script: `docs/dec4/demo/demo.py`. Live run (shot 4):
+Storyboard: `docs/dec4/demo_storyboard.md`. GUI (one window, every shot, three live operations):
+`docs/dec4/demo/gui/`, see "GUI variant" below. Shot script: `docs/dec4/demo/demo.py`. Live run (shot 4):
 `docs/dec4/demo/live_episode.py`, with the rehearsal recording `live_rehearsal.jsonl` as its fallback. Laptop check:
 `docs/dec4/demo/preflight.sh`. Read-only copies of the cluster files that shots 3–6 show: `docs/dec4/demo/recorded/`.
 Frames: `docs/dec4/demo/frames/shot01_title.png`, `shot10_closing.png`, and `pipeline.png` (the testbed's parts
@@ -40,6 +41,41 @@ of work from each team member; (4) the contribution of each team member to the e
   scp $M/Qwen3-0.6B-BF16.gguf $M/Qwen3-0.6B-BF16.gguf.sha256 $M/Qwen3-0.6B-Q4_0-pure.gguf $M/Qwen3-0.6B-Q4_0-pure.gguf.sha256 .
   ```
   The live run checks each file's SHA-256 against the cluster's `.sha256` and prints the result.
+
+## GUI variant: the same track in one window
+
+`docs/dec4/demo/gui/` (README there) is a local web app with a screen per shot and three live operations. It reads
+the same files as `demo.py` and runs the same code path as `live_episode.py`; the terminal commands below stay the
+fallback. Whether to present from the GUI or the terminal is the team's choice.
+
+- **Start, before the call:** `.venv/bin/python docs/dec4/demo/gui/server.py` (it opens
+  http://127.0.0.1:8295/). Browser full screen (⌃⌘F), zoom 100%; share that window in Meet.
+- **Keys:** `←` `→` move between screens (a clicker's PageUp/PageDown too); on a live screen `R` runs live, `P`
+  replays the rehearsal (the screen then says REPLAY with its date). Click any step for its details.
+- **Check:** `bash docs/dec4/demo/preflight.sh --run` also runs the GUI's quantize and repair operations once;
+  they must read "SHA-256 = the cluster's Q4_0 file", repair `q4_0` fail, `r1` fail (`empty_turn_model_response`).
+
+| Talk-track segment | GUI screen | Do |
+|---|---|---|
+| Shot 1, title; shot 10, closing | the frames, as before | — |
+| Contribution segments | How a run flows | point at your parts; each box opens its screen |
+| Shot 2 | Config and registry | **Expand and hash**: the hash and its row in the pre-registration |
+| Shot 3 | Runs on the cluster | — |
+| *new, optional, about 0:20* | Quantize | `R`: the 4-bit file made here has the cluster file's SHA-256 |
+| Shot 4 | BF16 vs Q4_0 | `R` (about 25 s); then click Q4_0's turn-2 step for the details drawer |
+| Shot 5 | The cluster's runs | — |
+| Shot 6 † | Failure classes | proposed classes are marked; no κ is shown |
+| *new, optional, about 1:00* | Repair R1 | `R` (about 20 s); then the panel of registered results below the lanes |
+| Shots 7, 8, 9, 9b | Damage map, Formats and repairs, Registered tests, Cost pipeline | hover a damage-map cell for its rates |
+
+The two new segments add about 1:20 to a 13-minute track, which leaves almost no time for questions in a
+15-minute slot: the team decides whether to add them and what to trim. What to say, without citing numbers:
+- *Quantize:* "llama.cpp's own quantizer turns the 16-bit file into the 4-bit one, here, now. The bottom line
+  compares it with the file the cluster ran: identical, byte for byte."
+- *Repair R1:* "Same 4-bit file, same seed; the decoder may only emit well-formed tool calls. The broken logout call
+  comes out right, but the turn where the model answered without calling is still there: the grammar allows plain
+  text. That is what H2 predicted; the registered results are on the right." The screen shows no timing: repair
+  costs are RQ4, filed on OSF first.
 
 ## Talk track (about 13 min; a 15-min live slot leaves about 2 min for questions)
 

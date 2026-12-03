@@ -1,0 +1,56 @@
+{
+ "source": "bfcl-eval 2026.3.23: BFCL_v4_multi_turn_base.json and possible_answer/BFCL_v4_multi_turn_base.json (Apache-2.0)",
+ "task": "multi_turn_base_122",
+ "benchmark": "bfcl_multi_turn_base",
+ "involved_classes": [
+  "TradingBot"
+ ],
+ "tools": [
+  "add_to_watchlist",
+  "cancel_order",
+  "filter_stocks_by_price",
+  "fund_account",
+  "get_account_info",
+  "get_available_stocks",
+  "get_current_time",
+  "get_order_details",
+  "get_order_history",
+  "get_stock_info",
+  "get_symbol_by_name",
+  "get_transaction_history",
+  "get_watchlist",
+  "notify_price_change",
+  "place_order",
+  "remove_stock_from_watchlist",
+  "trading_get_login_status",
+  "trading_login",
+  "trading_logout",
+  "withdraw_funds"
+ ],
+ "turns": [
+  {
+   "user": "I noticed some promising trends and want to proceed with a 'Buy' order for 100 shares of AAPL at a price of $150 each. Let's ensure the order is placed correctly.",
+   "expected": [
+    "place_order(order_type='Buy',symbol='AAPL',price=150,amount=100)"
+   ]
+  },
+  {
+   "user": "I received a notification about the order placement but want a detailed look at the transaction. Provide me with the full details of my recent order.",
+   "expected": [
+    "get_order_details(order_id=12446)"
+   ]
+  },
+  {
+   "user": "Upon further consideration, I think it's better to hold off on this purchase. Please cancel my recent order for the AAPL shares.",
+   "expected": [
+    "cancel_order(order_id=12446)"
+   ]
+  },
+  {
+   "user": "I've handled all necessary trading decisions for today, and I want to make sure my account is securely logged out. Confirm my logout from the trading system.",
+   "expected": [
+    "trading_logout()"
+   ]
+  }
+ ]
+}

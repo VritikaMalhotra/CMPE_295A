@@ -1,0 +1,60 @@
+# Demo GUI (Dec 4)
+
+A local web app for the advisor demo: the testbed's pipeline, three operations that run live on the presenting
+laptop, and the result screens. It is the same material as the terminal demo (`docs/dec4/demo/demo.py`,
+`live_episode.py`), which stays the fallback.
+
+```bash
+.venv/bin/python docs/dec4/demo/gui/server.py      # live runs + replays; opens http://127.0.0.1:8295/
+python3 docs/dec4/demo/gui/server.py               # replays only (no testbed environment needed)
+```
+
+Keys: `←` `→` (or a clicker's PageUp/PageDown) move between screens; on a live screen `R` runs live and `P` replays
+the rehearsal. Click any step for its raw output, parsed call, tool result, classifier rule and the cluster's step
+at the same position.
+
+## Screens
+
+| Screen | What it shows | Source |
+|---|---|---|
+| How a run flows | the pipeline map; each part opens its screen | `frames/pipeline.png`, as a page |
+| Config and registry | the experiment file; **Expand and hash** recomputes the hash and finds it in the OSF pre-registration | `configs/experiment/hold_h1_qwen3_0p6b.yaml`, `testbed/registry.py`, `docs/preregistration_osf.md` |
+| Runs on the cluster | walltime requeue (S10), training resume (S7), the Qwen3-0.6B submission log | `results/m2/`, `recorded/holdout_submissions_qwen3_0p6b.txt` |
+| **Quantize** (live) | `llama-quantize --pure` BF16 → Q4_0 on this laptop; SHA-256 against the cluster's file | `gui/runs.py` |
+| **BF16 vs Q4_0** (live) | the worked example's two run specs, step by step, against the cluster's recorded runs | `gui/runs.py`, `recorded/*.jsonl` |
+| The cluster's runs | the same two episodes as the cluster logged them (shot 5) | `recorded/6d0869af52b4.jsonl`, `recorded/1b0b9b605f4f.jsonl` |
+| Failure classes | codebook v0, proposed classes marked, worked-example counts; no κ yet | `docs/codebook_v0.md` |
+| **Repair R1** (live) | the same Q4_0 file and seed with the tool-call grammar; H2 and H3 as registered, with the holdout results | `gui/runs.py`, `results/m3/rq2_holdout.json`, `rq3_holdout.json` |
+| Damage map | 4-bit / BF16 failing-step ratio with 95% CI; episode success (development data) | `results/m3/damage_map_v1.json` |
+| Formats and repairs | mean KL from BF16; R2b bit budgets; R3 export checks | `results/m3/kl_cuda_*.json`, `r2b_check_*.json`, `r3_export_*.json` |
+| Registered tests | H1 families, RQ2 contrasts, RQ3 | `results/m3/h1_holdout.json`, `rq2_holdout.json`, `rq3_holdout.json` |
+| Cost pipeline (295B) | the C4 pilot: counts, coverage, pooled timing, the CPU estimate; no repair-vs-Q4_0 cost | `results/m3/c4_pilot_summary.json`, `c4_cpu_estimate.json` |
+
+## Live operations
+
+`gui/runs.py` runs them through the study's own code path (registry, `LlamaServer`, `Backend`, `run_episode`,
+`StepLogger`), as `live_episode.py` does. One operation runs at a time; closing the page stops the run and its
+llama-server. Output goes to `runs/demo_gui/` (not tracked).
+
+- **quantize:** about 2 s on an M4 Pro. The output's SHA-256 equals the cluster's Q4_0 file
+  (`90d6e31f…`, from the `.sha256` copied with the model).
+- **break:** BF16 (`ref_qwen3_0p6b`), then Q4_0 (`h1_qwen3_0p6b_q4_0`), about 25 s. Same steps on every run on
+  this laptop and llama.cpp build; identical to the cluster's run until the first sampled token differs.
+- **repair:** Q4_0, then Q4_0 + R1 (`damage_0p6b`, repair `r1`, constraint `free`), about 20 s. The two specs
+  differ only in `repair` and `constraint` (`runs.py` checks this). No timing or token counts are sent or saved for
+  this operation: a repair-vs-Q4_0 cost is a confirmatory RQ4 claim, filed on OSF first.
+
+All three are development demonstrations, not study data. Each has a rehearsal beside the demo
+(`live_rehearsal.jsonl`, `repair_rehearsal.jsonl`, `quantize_rehearsal.jsonl`), replayed when the live run is
+unavailable or on request; the screen then says REPLAY with the rehearsal's date and machine. Re-record with
+`.venv/bin/python docs/dec4/demo/gui/runs.py --save <quantize|repair> <file>` (`live_episode.py --save` for break).
+
+## Building the page
+
+The page is a static build in `dist/` (React, TypeScript, Vite, Tailwind CSS, Radix primitives; fonts bundled, no
+network at run time), so demo day needs only Python. After editing `web/src`:
+
+```bash
+cd docs/dec4/demo/gui/web && npm ci && npm run build      # writes ../dist
+npm run dev                                               # hot reload on :5173, API proxied to a running server
+```

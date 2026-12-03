@@ -24,6 +24,12 @@ check "frames (shots 1 and 10)" test -f docs/dec4/demo/frames/shot01_title.png -
 check "damage map figure (shot 7)" test -f docs/figs/damage_map_v1.png
 check "codebook (shot 6)" test -f docs/codebook_v0.md
 
+echo "GUI (docs/dec4/demo/gui):"
+check "GUI page built (gui/dist/index.html)" test -f docs/dec4/demo/gui/dist/index.html
+check "GUI result screens read their files" python3 -c "import sys; sys.path.insert(0, 'docs/dec4/demo/gui'); import data; sys.exit(any('error' in v for v in data.build().values()))"
+check "GUI rehearsals (quantize, repair) for replay" test -f docs/dec4/demo/quantize_rehearsal.jsonl -a -f docs/dec4/demo/repair_rehearsal.jsonl
+note "port 8295 free (no GUI server running yet)" sh -c '! lsof -iTCP:8295 -sTCP:LISTEN'
+
 echo "live run (shot 4):"
 check ".venv with Python 3.12, bfcl-eval and the testbed (scripts/setup_env.sh)" .venv/bin/python -c "import bfcl_eval, testbed"
 check "llama-server on PATH (or LLAMA_DEMO_BIN)" command -v "${LLAMA_DEMO_BIN:-llama-server}"
@@ -45,6 +51,19 @@ if [ "${1:-}" = "--run" ]; then
   echo "live episode, once:"
   .venv/bin/python docs/dec4/demo/live_episode.py > /tmp/demo_live_check.txt 2>&1 || fail=1
   grep -E "bfcl checker|verdicts" /tmp/demo_live_check.txt | sed 's/^/  /'
+  echo "GUI live operations, once (quantize about 2 s, repair about 20 s):"
+  .venv/bin/python docs/dec4/demo/gui/runs.py --save quantize /tmp/demo_gui_quantize.jsonl > /dev/null 2>&1 || fail=1
+  .venv/bin/python docs/dec4/demo/gui/runs.py --save repair /tmp/demo_gui_repair.jsonl > /dev/null 2>&1 || fail=1
+  python3 - <<'PY' || fail=1
+import json, sys
+q = [json.loads(l) for l in open("/tmp/demo_gui_quantize.jsonl")]
+r = [json.loads(l) for l in open("/tmp/demo_gui_repair.jsonl")]
+c = next(e for e in q if e["kind"] == "compare")
+print(f"  quantize: SHA-256 {'= the cluster' if c['match'] else '!= the cluster'}'s Q4_0 file")
+for e in (e for e in r if e["kind"] == "episode"):
+    print(f"  repair {e['config']:5s} {'pass' if e['valid'] else 'fail, ' + e['error_type']}")
+sys.exit(0 if c["match"] else 1)
+PY
 fi
 [ $fail = 0 ] && echo "ready" || echo "NOT READY: fix the FAIL lines (RUNBOOK 'Before')"
 exit $fail
