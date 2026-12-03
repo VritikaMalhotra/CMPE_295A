@@ -185,13 +185,35 @@ def ref_entry(entry: str) -> str:
             + runs(entry.replace("  ", " ")) + "</w:p>")
 
 
+def add_initials(keys: list[str]) -> None:
+    """APA 7 section 8.20: when first authors share a surname but not their initials, every in-text
+    citation of those works carries the first author's initials (e.g. "P. Dong et al.")."""
+    first = {}
+    for k in keys:
+        m = re.match(r"([^,]+), ((?:[A-Z]\.)(?:[ -][A-Z]\.)*)", REFS[k]["entry"])
+        if m:
+            first[k] = (m.group(1), m.group(2))
+    initials: dict = {}
+    for sur, ini in first.values():
+        initials.setdefault(sur, set()).add(ini)
+    for k, (sur, ini) in first.items():
+        if len(initials[sur]) > 1 and REFS[k]["cite"].startswith(sur):
+            REFS[k]["cite"] = f"{ini} {REFS[k]['cite']}"
+
+
+def _title_key(entry: str) -> str:
+    """APA 7 section 9.47: same author and same year are ordered by title, ignoring a leading A, An or The."""
+    title = re.sub(r"^.*?\)\.\s*", "", entry, count=1).lower()
+    return re.sub(r"^(a|an|the)\s+", "", title)
+
+
 def assign_suffixes(keys: list[str]) -> None:
     groups: dict = {}
     for k in keys:
         groups.setdefault((REFS[k]["cite"], REFS[k]["year"]), []).append(k)
     for (_, year), ks in groups.items():
         if len(ks) > 1:
-            for n, k in enumerate(sorted(ks, key=lambda k: REFS[k]["entry"])):
+            for n, k in enumerate(sorted(ks, key=lambda k: _title_key(REFS[k]["entry"]))):
                 SUFFIX[k] = f"{year}{'abcdefgh'[n]}"
 
 
@@ -208,6 +230,7 @@ def main() -> None:
     texts = {n: open(os.path.join(HERE, n)).read() for n in ("front.md", "ch1.md", "ch2.md", "appendix.md")}
     allkeys = list(dict.fromkeys(k.strip().lstrip("@") for t in texts.values()
                                  for m in re.finditer(r"\[(@[^\]]+)\]", t) for k in m.group(1).split(";")))
+    add_initials(allkeys)
     assign_suffixes(allkeys)
 
     front = texts["front.md"]
@@ -240,7 +263,7 @@ def main() -> None:
     i_appA = find(lambda p: "Description of Implementation Repository" in text(p), i_app)
 
     refs_xml = "".join(ref_entry(REFS[k]["entry"].replace(f"({REFS[k]['year']}", f"({SUFFIX.get(k, REFS[k]['year'])}", 1))
-                       for k in sorted(CITED, key=lambda k: REFS[k]["entry"].lower()))
+                       for k in sorted(CITED, key=lambda k: REFS[k]["entry"].replace(f"({REFS[k]['year']}", f"({SUFFIX.get(k, REFS[k]['year'])}", 1).lower()))
     gl_xml = "".join(para("IndentedParagraph", ln) for ln in glossary)
     abs_xml = para("IndentedParagraph", abstract)
 

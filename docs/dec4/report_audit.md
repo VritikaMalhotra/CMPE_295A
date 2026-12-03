@@ -141,11 +141,44 @@ Literature numbers (for example 8 GB and 2.5 GB, 62.3% to 16.8%, 1%, 13.6%, 2%, 
 40%, 54%, 48.4% to 73.4%, 10,000 schemas, 14 failure modes, a 17-point gap) come from
 the cited papers, not from `results/`. They were not re-checked against the papers in this pass.
 
+## Changes in v4 (2026-12-02)
+
+`CMPE295A_Report_Ch1-2_v4_2026-12-02.docx/.pdf`, 50 pages, built with the same commands. v2 and v3 are unchanged.
+Team read: Ekant and Vritika said the draft looks fine (reported 2026-12-02). Degree line: all three members are
+MSSE, so the template line stands (question 1 closed). Submission: Yashashav uploads the v4 PDF on Thu 2026-12-03
+(question 3 closed).
+
+Accuracy fixes in Ch. 2 (open questions 4, 5, 6 and 9):
+- Cluster facts: "two days on the GPU partitions" now reads "two days on the GPU partition the runs use". The runs
+  use `gpuqs` (2 d 1 h); `gpuqm` allows 7 d 1 h (`docs/cluster.md`).
+- Cluster facts: "one A100 node's GPU 0 is still excluded" now reads "one A100 node is still excluded". A100 jobs
+  exclude the whole of cs002 (`docs/cluster.md`, known bad nodes).
+- C9: "an exclusively allocated node" now reads "a node reserved for the job (all four GPUs and all memory of an A100
+  node for CUDA, an exclusive node for CPU)". Since commit 089853e the CUDA cost jobs take `gpu:a100:4`, 56 CPUs and
+  all memory, because `--exclusive` is refused on the GPU partitions; the CPU jobs keep `--exclusive`.
+- C1 and C3: the requirement IDs (FR-E2, FR-E17) were dropped. The test names (evaluator agreement, backend parity)
+  already say what each test is, and the report does not define the Workbook 2 requirement IDs.
+
+APA (question 8, a change to `build_report.py`):
+- APA 7 section 8.20: first authors who share a surname but not initials now carry their initials in every in-text
+  citation: P. Dong, Y. Dong and Z. Dong; K. Park and Y. Park; S. Li and Y. Li. The year suffixes that only
+  separated different authors (Dong 2025a/b, Park 2024a/b) are gone.
+- APA 7 section 9.47: works by the same author in the same year now get their letters in title order (the date
+  string used to decide). Liquid AI (2026a) is now "Introducing LFM2.5" (January 5) and Liquid AI (2026b) the QAD
+  post (August 19), in the text and in the reference list; v3 had them the other way round.
+
+Question 7 (backend parity) is unchanged: only the Qwen3 parity files exist, and the text is already scoped to the
+three Qwen3 models. Question 10 (Criterion) is still open.
+
+Checks run: `pdfinfo` (50 pages); `pdftotext ... | grep -c 'Error!'` (0); title page (MSSE, May 2027), table of
+contents with page numbers, List of Figures (2) and List of Tables (3) read in the PDF text; PDF metadata title and
+authors correct; a word-level text diff against v3 shows only the changes above plus line reflow.
+
 ## Open questions for the team (also on the Dec 4 agenda)
 
-1. Each member's degree program, for the degree line (handoff I2).
+1. ~~Each member's degree program, for the degree line (handoff I2)~~: all three MSSE, confirmed 2026-12-02.
 2. ~~Graduation month/year~~: May 2027, confirmed.
-3. Who submits on Canvas, and by when (proposed Thu Dec 3, since it locks at the deadline).
+3. ~~Who submits on Canvas, and by when~~: Yashashav, Thu Dec 3 (v4 PDF).
 4. Ch. 2, cluster facts: "two days on the GPU partitions". `docs/cluster.md` gives `gpuqs` 2 d 1 h but `gpuqm`
    7 d 1 h. Should the sentence name the partition the runs use?
 5. Ch. 2, cluster facts: "one A100 node's GPU 0 is still excluded". `docs/cluster.md` says A100 jobs exclude the
