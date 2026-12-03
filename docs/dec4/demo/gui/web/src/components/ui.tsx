@@ -40,7 +40,7 @@ export function Tip({ text, children, side = "top" }: { text: ReactNode; childre
       <Tooltip.Trigger asChild>{children}</Tooltip.Trigger>
       <Tooltip.Portal>
         <Tooltip.Content side={side} sideOffset={6}
-          className="z-50 max-w-sm rounded-lg bg-ink px-3 py-2 text-[13px] leading-snug text-surface shadow-[0_6px_24px_rgba(0,0,0,0.18)]">
+          className="z-50 max-w-sm rounded-lg bg-ink px-3 py-2 text-[14px] leading-snug text-surface shadow-[0_6px_24px_rgba(0,0,0,0.18)]">
           {text}
           <Tooltip.Arrow className="fill-ink" />
         </Tooltip.Content>
@@ -55,13 +55,13 @@ export function ClassBadge({ cls, size = "md", withShort = true }: { cls: string
   const tone = i.failure ? "bg-bad-wash text-bad-ink" : "bg-sunk text-ink-2";
   const Icon = i.failure ? X : Check;
   return (
-    <span className="inline-flex items-center gap-1.5 flex-wrap">
+    <span className="inline-flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
       <span className={cx("inline-flex items-center gap-1 rounded-md font-mono font-medium", tone,
-        size === "sm" ? "h-6 px-1.5 text-[12px]" : "h-7 px-2 text-[13px]")}>
+        size === "sm" ? "h-6 px-1.5 text-[14px]" : "h-7 px-2 text-[14px]")}>
         <Icon size={size === "sm" ? 13 : 14} strokeWidth={2.5} aria-hidden />
         {cls}
       </span>
-      {withShort && <span className={cx("text-[13px]", i.failure ? "text-bad-ink" : "text-muted")}>{i.short}</span>}
+      {withShort && <span className={cx("truncate text-[14px]", i.failure ? "text-bad-ink" : "text-muted")}>{i.short}</span>}
       {i.proposed && <ProposedTag decision={i.proposed.decision} otherwise={i.proposed.otherwise} />}
     </span>
   );
@@ -70,7 +70,7 @@ export function ClassBadge({ cls, size = "md", withShort = true }: { cls: string
 export function ProposedTag({ decision, otherwise }: { decision: string; otherwise?: string }) {
   return (
     <Tip text={<>Proposed class (decision {decision}), not yet confirmed by the advisor.{otherwise && <> Without it this step is <code>{otherwise}</code>.</>}</>}>
-      <span tabIndex={0} className="inline-flex h-6 items-center gap-1 rounded-md border border-warn bg-warn-wash px-1.5 text-[12px] font-semibold text-warn-ink">
+      <span tabIndex={0} className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-warn bg-warn-wash px-1.5 text-[14px] font-semibold text-warn-ink">
         <AlertTriangle size={12} strokeWidth={2.5} aria-hidden /> proposed · {decision} · advisor to confirm
       </span>
     </Tip>
@@ -82,10 +82,10 @@ export function Verdict({ valid, error, size = "md" }: { valid: boolean; error?:
   return (
     <span className={cx("inline-flex items-center gap-2 rounded-lg font-semibold",
       valid ? "bg-good-wash text-good-ink" : "bg-bad-wash text-bad-ink",
-      big ? "h-11 px-4 text-[18px]" : size === "md" ? "h-8 px-3 text-[15px]" : "h-7 px-2 text-[13px]")}>
+      big ? "h-11 px-4 text-[18px]" : size === "md" ? "h-8 px-3 text-[15px]" : "h-7 px-2 text-[14px]")}>
       {valid ? <Check size={big ? 20 : 16} strokeWidth={3} aria-hidden /> : <CircleSlash size={big ? 20 : 16} strokeWidth={2.5} aria-hidden />}
       {valid ? "Pass" : "Fail"}
-      {!valid && error && <span className="font-mono text-[13px] font-medium opacity-90">{error}</span>}
+      {!valid && error && <span className="font-mono text-[14px] font-medium opacity-90">{error}</span>}
     </span>
   );
 }
@@ -98,7 +98,7 @@ export function Panel({ children, className, title, aside, pad = true }: {
       {title && (
         <header className="flex items-center justify-between gap-4 border-b border-line px-5 py-3">
           <h2 className="text-[16px] font-bold">{title}</h2>
-          {aside && <div className="text-[13px] text-muted">{aside}</div>}
+          {aside && <div className="text-[14px] text-muted">{aside}</div>}
         </header>
       )}
       <div className={pad ? "p-5" : ""}>{children}</div>
@@ -136,9 +136,9 @@ export function Dot({ color, size = 10 }: { color: string; size?: number }) {
 export function Stat({ label, value, sub }: { label: ReactNode; value: ReactNode; sub?: ReactNode }) {
   return (
     <div className="min-w-0">
-      <div className="text-[13px] text-muted">{label}</div>
+      <div className="text-[14px] text-muted">{label}</div>
       <div className="num mt-0.5 text-[22px] font-bold leading-tight">{value}</div>
-      {sub && <div className="mt-0.5 text-[13px] text-ink-2">{sub}</div>}
+      {sub && <div className="mt-0.5 text-[14px] text-ink-2">{sub}</div>}
     </div>
   );
 }

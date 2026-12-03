@@ -16,7 +16,7 @@ export function Screen({ title, lede, children, compact }: { title: string; lede
 export function Missing({ what, error }: { what: string; error?: string }) {
   return (
     <div className="rounded-xl border border-dashed border-line-strong bg-surface px-6 py-10 text-center text-[15px] text-ink-2">
-      {error ? <>Could not read {what}: <code className="mono text-[13px]">{error}</code></> : <>Loading {what}…</>}
+      {error ? <>Could not read {what}: <code className="mono text-[14px]">{error}</code></> : <>Loading {what}…</>}
     </div>
   );
 }

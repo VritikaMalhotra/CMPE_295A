@@ -32,8 +32,9 @@ export function parity(lane: Lane) {
   return { n, split };
 }
 
-export function Lanes({ task, lanes, showTiming, onSelect, showParity = true }: {
+export function Lanes({ task, lanes, showTiming, onSelect, showParity = true, selected, mode }: {
   task: TaskInfo; lanes: Lane[]; showTiming: boolean; onSelect: (key: ConfigKey, s: Step) => void; showParity?: boolean;
+  selected?: { key: ConfigKey; turn: number; step: number } | null; mode?: "live" | "replay" | "recorded";
 }) {
   const [L, R] = lanes;
   const byKey = useMemo(() => lanes.map((l) => new Map(l.steps.map((s) => [k(s), s]))), [lanes]);
@@ -48,9 +49,9 @@ export function Lanes({ task, lanes, showTiming, onSelect, showParity = true }: 
     <div className="rounded-xl border border-line bg-surface shadow-[0_1px_2px_rgba(26,26,25,0.05)]">
       {/* lane headers */}
       <div className="grid grid-cols-[minmax(0,1fr)_48px_minmax(0,1fr)] border-b border-line">
-        <LaneHeader lane={L} showTiming={showTiming} showParity={showParity} />
+        <LaneHeader lane={L} showTiming={showTiming} showParity={showParity} mode={mode} />
         <div className="border-x border-line bg-ground/60" />
-        <LaneHeader lane={R} showTiming={showTiming} showParity={showParity} />
+        <LaneHeader lane={R} showTiming={showTiming} showParity={showParity} mode={mode} />
       </div>
 
       {task.turns.map((turn, ti) => {
@@ -77,9 +78,9 @@ export function Lanes({ task, lanes, showTiming, onSelect, showParity = true }: 
               return (
                 <div key={si} ref={isLast ? lastRef : undefined}
                   className="grid grid-cols-[minmax(0,1fr)_48px_minmax(0,1fr)] border-t border-line/70">
-                  <Cell lane={L} s={a} at={{ turn: ti, step: si }} pending={aPend} showTiming={showTiming} onSelect={onSelect} />
+                  <Cell lane={L} s={a} at={{ turn: ti, step: si }} pending={aPend} showTiming={showTiming} showParity={showParity} onSelect={onSelect} sel={!!a && selected?.key === L.key && selected.turn === ti && selected.step === si} />
                   <Spine differ={differ} agree={agree} />
-                  <Cell lane={R} s={b} at={{ turn: ti, step: si }} pending={bPend} showTiming={showTiming} onSelect={onSelect} />
+                  <Cell lane={R} s={b} at={{ turn: ti, step: si }} pending={bPend} showTiming={showTiming} showParity={showParity} onSelect={onSelect} sel={!!b && selected?.key === R.key && selected.turn === ti && selected.step === si} />
                 </div>
               );
             })}
@@ -97,7 +98,7 @@ export function Lanes({ task, lanes, showTiming, onSelect, showParity = true }: 
   );
 }
 
-function LaneHeader({ lane, showTiming, showParity }: { lane: Lane; showTiming: boolean; showParity: boolean }) {
+function LaneHeader({ lane, showTiming, showParity, mode }: { lane: Lane; showTiming: boolean; showParity: boolean; mode?: string }) {
   const st = LANE_STYLE[lane.key];
   const c = lane.config;
   const p = showParity ? parity(lane) : null;
@@ -105,7 +106,12 @@ function LaneHeader({ lane, showTiming, showParity }: { lane: Lane; showTiming: 
     waiting: <span className="text-muted">Waiting</span>,
     loading: <span className="inline-flex items-center gap-1.5 text-ink-2"><Loader2 size={15} className="animate-spin" aria-hidden />Loading the model</span>,
     generating: <span className="inline-flex items-center gap-1.5 text-ink"><span className="live-dot inline-block size-2 rounded-full" style={{ background: st.color }} />Running</span>,
-    done: <span className="text-muted">Finished</span>,
+    done: lane.episode ? (
+      <span className="inline-flex items-center gap-2">
+        {mode && <span className="text-[14px] text-muted">{mode === "live" ? "live run" : mode === "replay" ? "replay" : "cluster log"}</span>}
+        <Verdict valid={lane.episode.valid} error={lane.episode.valid ? undefined : lane.episode.error_type} size="sm" />
+      </span>
+    ) : <span className="text-muted">Finished</span>,
   }[lane.phase];
   return (
     <div className="min-w-0 px-5 py-3" style={{ boxShadow: `inset 0 3px 0 ${st.color}` }}>
@@ -117,7 +123,7 @@ function LaneHeader({ lane, showTiming, showParity }: { lane: Lane; showTiming: 
         </div>
         <div className="shrink-0 text-[14px]">{status}</div>
       </div>
-      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-ink-2">
+      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] text-ink-2">
         {c?.model_file ? <code className="mono">{c.model_file}</code> : <span className="text-muted">model file loads when its run starts</span>}
         {c?.sha256 && (
           <Tip text={<>SHA-256 of the file on this laptop, compared with the cluster's .sha256 of the same file.</>}>
@@ -130,7 +136,7 @@ function LaneHeader({ lane, showTiming, showParity }: { lane: Lane; showTiming: 
         {showTiming && c?.load_s != null && <span className="num text-muted">server up in {c.load_s.toFixed(1)} s</span>}
       </div>
       {p && (
-        <div className="mt-1 text-[13px] text-ink-2">
+        <div className="mt-1 text-[14px] text-ink-2">
           <span className="text-muted">vs the cluster's run of this spec: </span>
           {p.split ? (
             <>first <b className="num">{p.n}</b> {p.n === 1 ? "step" : "steps"} identical, then sampling parts at turn {p.split.turn + 1}, step {p.split.step + 1}</>
@@ -147,29 +153,30 @@ function TurnHeader({ n, of, user, expected }: { n: number; of: number; user: st
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-6 bg-ground/55 px-5 py-2">
       <div className="flex min-w-0 items-center gap-3">
-        <span className="shrink-0 text-[13px] font-bold uppercase tracking-[0.06em] text-muted">Turn {n + 1}<span className="font-normal normal-case tracking-normal">/{of}</span></span>
+        <span className="shrink-0 text-[14px] font-bold uppercase tracking-[0.06em] text-muted">Turn {n + 1}<span className="font-normal normal-case tracking-normal">/{of}</span></span>
         <User size={15} className="shrink-0 text-muted" aria-hidden />
         <Tip text={user}>
           <p tabIndex={0} className="min-w-0 truncate text-[15px] text-ink">{user}</p>
         </Tip>
       </div>
       <Tip text={<>The call bfcl's ground truth expects in this turn: <code>{expected.join("; ") || "none"}</code></>}>
-        <span tabIndex={0} className="inline-flex max-w-[520px] items-center gap-2 text-[13px] text-muted">
+        <span tabIndex={0} className="inline-flex shrink-0 items-center gap-2 text-[14px] text-muted">
           expected
-          <code className="mono truncate rounded-md border border-line bg-surface px-2 py-0.5 text-[13px] text-ink">{expected.map(prettyCall).join("; ") || "no call"}</code>
+          <code className="mono whitespace-nowrap rounded-md border border-line bg-surface px-2 py-0.5 text-[14px] text-ink">{expected.map(prettyCall).join("; ") || "no call"}</code>
         </span>
       </Tip>
     </div>
   );
 }
 
-function Cell({ lane, s, at, pending, showTiming, onSelect }: {
-  lane: Lane; s?: Step; at: { turn: number; step: number }; pending: boolean; showTiming: boolean; onSelect: (key: ConfigKey, s: Step) => void;
+function Cell({ lane, s, at, pending, showTiming, showParity, onSelect, sel }: {
+  lane: Lane; s?: Step; at: { turn: number; step: number }; pending: boolean; showTiming: boolean; showParity: boolean;
+  onSelect: (key: ConfigKey, s: Step) => void; sel: boolean;
 }) {
   if (pending) {
     return (
       <div className="px-5 py-3">
-        <div className="flex items-center gap-2 text-[13px] text-ink-2">
+        <div className="flex items-center gap-2 text-[14px] text-ink-2">
           <Loader2 size={14} className="animate-spin" aria-hidden /> generating…
         </div>
         <div className="shimmer mt-2 h-4 w-3/4 rounded" />
@@ -177,11 +184,11 @@ function Cell({ lane, s, at, pending, showTiming, onSelect }: {
     );
   }
   if (!s) {
-    if (lane.phase !== "done") return <div className="px-5 py-3 text-[13px] text-transparent">.</div>;
+    if (lane.phase !== "done") return <div className="px-5 py-3 text-[14px] text-transparent">.</div>;
     const later = lane.steps.some((x) => x.turn > at.turn);
     const here = lane.steps.filter((x) => x.turn === at.turn).length;
     return (
-      <div className={cx("px-5 py-3 text-[13px]", later ? "text-muted" : "text-bad-ink")}>
+      <div className={cx("px-5 py-3 text-[14px]", later ? "text-muted" : "text-bad-ink")}>
         {later ? `no step ${at.step + 1}: the model closed this turn after step ${here}` : "no step: the episode ended here"}
       </div>
     );
@@ -193,15 +200,16 @@ function Cell({ lane, s, at, pending, showTiming, onSelect }: {
   return (
     <motion.button type="button" onClick={() => onSelect(lane.key, s)}
       initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22, ease }}
+      style={sel ? { boxShadow: `inset 0 0 0 2px ${LANE_STYLE[lane.key].color}` } : undefined}
       className={cx("group block w-full min-w-0 px-5 py-2.5 text-left transition-colors duration-150",
         i.failure ? "bg-bad-wash/70 hover:bg-bad-wash" : "hover:bg-ground/70")}>
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="num whitespace-nowrap text-[12px] font-semibold text-muted">step {s.step + 1}</span>
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="num whitespace-nowrap text-[14px] font-semibold text-muted">step {s.step + 1}</span>
           <ClassBadge cls={s.failure_class} size="sm" withShort={!i.proposed} />
         </div>
-        <div className="flex shrink-0 items-center gap-3 text-[12px] text-muted">
-          {s.cluster && s.cluster.status !== "after" && (
+        <div className="flex shrink-0 items-center gap-3 pt-0.5 text-[13px] text-muted">
+          {showParity && s.cluster && s.cluster.status !== "after" && (
             <span className={cx("inline-flex items-center gap-1", s.cluster.status === "same" ? "text-muted" : "text-warn-ink font-semibold")}>
               {s.cluster.status === "same" ? <><Equal size={13} aria-hidden />cluster</> : <><GitFork size={13} aria-hidden />parts from cluster</>}
             </span>
@@ -220,7 +228,7 @@ function Cell({ lane, s, at, pending, showTiming, onSelect }: {
           {s.execution_results[0] && (
             <div className="flex min-w-0 items-center gap-2 pl-0.5">
               <CornerDownRight size={14} className="shrink-0 text-muted" aria-hidden />
-              <code className="mono truncate text-[13px] text-ink-2">{s.execution_results[0]}</code>
+              <code className="mono truncate text-[14px] text-ink-2">{s.execution_results[0]}</code>
             </div>
           )}
         </div>
@@ -259,7 +267,7 @@ function VerdictCell({ lane }: { lane: Lane }) {
       <span className="text-[14px] font-semibold text-ink-2">BFCL checker</span>
       {e ? <Verdict valid={e.valid} error={e.error_type} size="md" /> : <span className="text-[14px] text-muted">after the last turn</span>}
       {e?.cluster_verdict && (
-        <span className="text-[13px] text-muted">
+        <span className="text-[14px] text-muted">
           cluster's run: {e.cluster_verdict.valid ? "pass" : `fail, ${e.cluster_verdict.error_type}`}
           {e.cluster_verdict.valid === e.valid && <span className="ml-1 font-semibold text-ink-2">(same verdict)</span>}
         </span>

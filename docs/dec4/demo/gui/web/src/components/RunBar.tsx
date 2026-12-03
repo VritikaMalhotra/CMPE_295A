@@ -40,7 +40,7 @@ function ModeLine({ run, status, note }: { run: RunState; status?: Status; note?
             This laptop: <b>{status.device}</b>, {status.gpu} · llama.cpp <span className="num">{status.llama_build?.replace(/^.*\(build (\d+).*$/, "build $1") ?? "not found"}</span>
           </span>
         )}
-        {note && <div className="text-[13px] text-muted">{note}</div>}
+        {note && <div className="text-[14px] text-muted">{note}</div>}
       </div>
     );
   }
@@ -54,7 +54,7 @@ function ModeLine({ run, status, note }: { run: RunState; status?: Status; note?
           {live ? "LIVE" : "REPLAY"}
         </span>
       </Tip>
-      <div className="text-[13px] leading-snug text-ink-2">
+      <div className="text-[14px] leading-snug text-ink-2">
         {h ? (
           live ? <>on this laptop · {h.device}{h.gpu ? `, ${h.gpu}` : ""} · llama.cpp {shortBuild(h.llama_build)}</>
             : <>rehearsal of {h.recorded_at} · {h.device}{h.gpu ? `, ${h.gpu}` : ""} · llama.cpp {shortBuild(h.llama_build)}</>

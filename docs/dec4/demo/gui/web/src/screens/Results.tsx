@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Check, Lock, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Lock, Minus, X } from "lucide-react";
 import { Fragment } from "react";
 import { cx, Note, Panel, Stat, Tip } from "../components/ui";
 import { fmtInt, pct } from "../lib/api";
@@ -48,7 +48,7 @@ export function DamageScreen({ data }: { data?: Data }) {
                       <button type="button" className={cx("flex h-[66px] flex-col items-center justify-center rounded-md text-ink transition-shadow hover:shadow-[0_0_0_2px_var(--color-ink)]", excl && "ring-1 ring-inset ring-ink/25")}
                         style={{ background: diverging(c.ratio) }}>
                         <span className="num text-[19px] font-bold leading-none">{c.ratio.toFixed(2)}</span>
-                        <span className="num mt-1 text-[12.5px] text-ink-2">[{c.ci[0].toFixed(2)}, {c.ci[1].toFixed(2)}]</span>
+                        <span className="num mt-1 text-[13px] text-ink-2">[{c.ci[0].toFixed(2)}, {c.ci[1].toFixed(2)}]</span>
                       </button>
                     </Tip>
                   );
@@ -58,11 +58,11 @@ export function DamageScreen({ data }: { data?: Data }) {
           </div>
           <Legend />
         </Panel>
-        <Panel title="Episode success by format" aside="mean ± 1 SD over seeds; each model on its own scale">
+        <Panel title="Episode success, % of episodes" aside="mean ± 1 SD over seeds; own scale per model">
           <div className="grid grid-cols-3 gap-x-5 gap-y-6">
             {d.rows.map((r) => <SuccessBars key={r.model} name={r.name} success={r.success} />)}
           </div>
-          <div className="mt-5 flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-ink-2">
+          <div className="mt-5 flex flex-wrap gap-x-5 gap-y-1 text-[14px] text-ink-2">
             {Object.entries(SERIES).map(([k, c]) => <span key={k} className="inline-flex items-center gap-1.5"><span className="inline-block size-2.5 rounded-sm" style={{ background: c }} />{k}</span>)}
           </div>
         </Panel>
@@ -74,7 +74,7 @@ export function DamageScreen({ data }: { data?: Data }) {
 function Legend() {
   const stops = [0.5, 0.75, 1, 1.5, 2];
   return (
-    <div className="mt-4 flex items-center gap-3 text-[13px] text-ink-2">
+    <div className="mt-4 flex items-center gap-3 text-[14px] text-ink-2">
       <span className="inline-flex items-center gap-1"><ArrowDown size={13} />fewer failures</span>
       <div className="flex h-3 flex-1 overflow-hidden rounded-full">
         {Array.from({ length: 40 }, (_, i) => <span key={i} className="flex-1" style={{ background: diverging(2 ** (-1 + (2 * i) / 39)) }} />)}
@@ -88,15 +88,14 @@ function Legend() {
 function SuccessBars({ name, success }: { name: string; success: Record<string, { mean: number; sd: number; n: number }> }) {
   const keys = Object.keys(SERIES).filter((k) => success[k]);
   const max = Math.max(...keys.map((k) => success[k].mean + success[k].sd), 1e-6) * 1.12;
-  const W = 200, H = 110;
+  const W = 200, H = 110, TOP = 18;
   const bw = W / keys.length;
   return (
     <div>
       <div className="mb-1 flex items-baseline justify-between">
         <span className="text-[14px] font-semibold">{name}</span>
-        <span className="num text-[12.5px] text-muted">BF16 {pct(success.BF16?.mean ?? 0, 1)}</span>
       </div>
-      <svg viewBox={`0 0 ${W} ${H + 2}`} className="w-full" role="img" aria-label={`${name} episode success by format`}>
+      <svg viewBox={`0 ${-TOP} ${W} ${H + TOP + 2}`} className="w-full" role="img" aria-label={`${name} episode success by format`}>
         <line x1="0" x2={W} y1={H} y2={H} stroke="var(--color-line-strong)" />
         {keys.map((k, i) => {
           const s = success[k];
@@ -110,6 +109,7 @@ function SuccessBars({ name, success }: { name: string; success: Record<string, 
               <rect x={x} y={H - h} width={w} height={h} rx="3" fill={SERIES[k]} />
               <line x1={x + w / 2} x2={x + w / 2} y1={top} y2={bot} stroke="var(--color-ink)" strokeWidth="1.2" />
               <line x1={x + w / 2 - 4} x2={x + w / 2 + 4} y1={top} y2={top} stroke="var(--color-ink)" strokeWidth="1.2" />
+              <text x={x + w / 2} y={top - 5} textAnchor="middle" fontSize="13" fill="var(--color-ink)" style={{ fontVariantNumeric: "tabular-nums" }}>{(s.mean * 100).toFixed(1)}</text>
             </g>
           );
         })}
@@ -119,9 +119,9 @@ function SuccessBars({ name, success }: { name: string; success: Record<string, 
 }
 
 // ---------------------------------------------------------------- formats and repairs (shot 8)
-function seq(v: number, max: number) {
+function seq(v: number, max: number) {   // magnitude, one neutral hue: the reds stay for "more failures"
   const t = Math.min(1, v / max);
-  return mix([247, 246, 243], RED, t * 0.75);
+  return mix([248, 247, 244], [178, 172, 160], t);
 }
 
 export function KlScreen({ data }: { data?: Data }) {
@@ -134,7 +134,7 @@ export function KlScreen({ data }: { data?: Data }) {
       <Panel title="Mean KL divergence from BF16" aside="results/m3/kl_cuda_*.json" pad={false}>
         <table className="w-full text-[15px]">
           <thead>
-            <tr className="text-[13px] text-muted">
+            <tr className="text-[14px] text-muted">
               <th className="px-5 py-2 text-left font-medium">model</th>
               {k.columns.map((c) => <th key={c} className="px-2 text-right font-semibold text-ink-2">{c}</th>)}
             </tr>
@@ -179,7 +179,7 @@ export function KlScreen({ data }: { data?: Data }) {
 }
 
 function CheckMark({ ok }: { ok: boolean }) {
-  return <span className={cx("inline-flex items-center gap-1 text-[13.5px] font-semibold", ok ? "text-good-ink" : "text-bad-ink")}>{ok ? <Check size={16} strokeWidth={3} /> : <X size={16} />}{ok ? "checked" : "fails"}</span>;
+  return <span className={cx("inline-flex items-center gap-1 text-[14.5px] font-semibold", ok ? "text-good-ink" : "text-bad-ink")}>{ok ? <Check size={16} strokeWidth={3} /> : <X size={16} />}{ok ? "checked" : "fails"}</span>;
 }
 
 // ---------------------------------------------------------------- registered tests (shot 9)
@@ -207,34 +207,34 @@ export function TestsScreen({ data }: { data?: Data }) {
               </li>
             ))}
           </ul>
-          <p className="mt-4 text-[13px] text-muted">{t.h1_label}</p>
+          <p className="mt-4 text-[14px] text-muted">{t.h1_label}</p>
         </Panel>
         <Panel title="RQ2 (H2): each repair against its control" aside="stage C3" pad={false}>
           <table className="w-full text-[14.5px]">
-            <thead><tr className="text-left text-[12.5px] text-muted"><th className="px-5 py-2 font-medium">#</th><th className="font-medium">contrast</th><th className="font-medium">outcome</th><th className="font-medium">test</th><th className="text-right font-medium">p (Holm)</th><th className="px-5 font-medium">verdict</th></tr></thead>
+            <thead><tr className="text-left text-[13px] text-muted"><th className="px-5 py-2 font-medium">#</th><th className="font-medium">contrast</th><th className="px-3 font-medium">outcome</th><th className="px-3 font-medium">test</th><th className="text-right font-medium">p (Holm)</th><th className="px-5 font-medium">verdict</th></tr></thead>
             <tbody>
               {t.rq2.map((c) => (
                 <tr key={c.id} className="border-t border-line/70">
                   <td className="num px-5 py-2 text-muted">{c.id}</td>
                   <td><b>{c.treatment}</b> <span className="text-muted">vs</span> {c.comparison}</td>
-                  <td className="text-ink-2">{c.outcome}</td>
-                  <td className="text-ink-2">{c.kind}</td>
+                  <td className="px-3 text-ink-2">{c.outcome}</td>
+                  <td className="px-3 text-ink-2">{c.kind}</td>
                   <td className="num text-right">{c.p_holm.toFixed(4)}</td>
                   <td className="px-5"><VerdictChip v={c.verdict} /></td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <p className="px-5 py-3 text-[13px] text-muted">{t.rq2_label}</p>
+          <p className="px-5 py-3 text-[14px] text-muted">{t.rq2_label}</p>
         </Panel>
       </div>
       <Panel title="RQ3: do repairs fix the underlying failures, or only the score?" aside="H3: repairs close more of the success gap than of the failure gap">
         <div className="grid grid-cols-[140px_minmax(0,1fr)_170px_170px_150px] items-center gap-x-5 gap-y-3 text-[14.5px]">
-          <span className="text-[12.5px] text-muted">repair</span>
-          <span className="text-[12.5px] text-muted">D = share of success gap closed − share of failure gap closed, 95% CI</span>
-          <span className="text-right text-[12.5px] text-muted">failure gap closed</span>
-          <span className="text-right text-[12.5px] text-muted">success gap closed</span>
-          <span className="text-[12.5px] text-muted">verdict</span>
+          <span className="text-[13px] text-muted">repair</span>
+          <span className="text-[13px] text-muted">D = share of success gap closed − share of failure gap closed, 95% CI</span>
+          <span className="text-right text-[13px] text-muted">failure gap closed</span>
+          <span className="text-right text-[13px] text-muted">success gap closed</span>
+          <span className="text-[13px] text-muted">verdict</span>
           <span /><ForestAxis /><span /><span /><span />
           {t.rq3.map((r) => (
             <Fragment key={r.repair}>
@@ -246,7 +246,7 @@ export function TestsScreen({ data }: { data?: Data }) {
             </Fragment>
           ))}
         </div>
-        <p className="mt-4 text-[13px] text-muted">{t.rq3_label}</p>
+        <p className="mt-4 text-[14px] text-muted">{t.rq3_label}</p>
       </Panel>
     </Screen>
   );
@@ -254,12 +254,16 @@ export function TestsScreen({ data }: { data?: Data }) {
 
 function VerdictChip({ v }: { v: string }) {
   const good = verdictTone(v) === "good";
-  return <span className={cx("inline-flex h-7 items-center rounded-md px-2 text-[13px] font-semibold", good ? "bg-good-wash text-good-ink" : "bg-sunk text-ink-2")}>{v}</span>;
+  return (
+    <span className={cx("inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-[14px] font-semibold", good ? "bg-good-wash text-good-ink" : "bg-sunk text-ink-2")}>
+      {good ? <Check size={15} strokeWidth={3} aria-hidden /> : <Minus size={15} strokeWidth={3} aria-hidden />}{v}
+    </span>
+  );
 }
 
 function ForestAxis() {
   return (
-    <div className="relative h-4 text-[12px] text-muted num" aria-hidden>
+    <div className="relative h-4 text-[13px] text-muted num" aria-hidden>
       {[-1, -0.5, 0, 0.5, 1].map((v) => (
         <span key={v} className="absolute -translate-x-1/2" style={{ left: `${((v + 1) / 2) * 100}%` }}>{v > 0 ? `+${v}` : v}</span>
       ))}
@@ -287,12 +291,12 @@ export function CostScreen({ data }: { data?: Data }) {
   return (
     <Screen title="The cost pipeline for 295B runs end to end"
       lede="A pilot of the C4 cost harness: the same runner and server with a profiler, on CPU and CUDA. It shows the pipeline works and what the full runs will take. Not confirmatory.">
-      <div className="grid grid-cols-4 gap-5">
-        <Panel><Stat label="pilot" value={`${c.pilot.configurations} × ${c.pilot.backends.length}`} sub={`configurations × backends (${c.pilot.backends.join(", ")}), ${c.pilot.reps} repetition`} /></Panel>
-        <Panel><Stat label="development tasks" value={c.pilot.tasks} sub={`in the holdout: ${c.pilot.in_holdout} · in the cost set: ${c.pilot.in_cost_set}`} /></Panel>
-        <Panel><Stat label="blocks complete" value={`${c.blocks.complete} / ${c.blocks.ended}`} sub={`${c.blocks.shared_node} on a shared node · ${c.blocks.warmups} warm-ups timed`} /></Panel>
-        <Panel><Stat label="GPU idle power" value={`${c.blocks.idle_mean_w.toFixed(1)} W`} sub={`pooled, ${c.blocks.idle_s} s window, ${c.blocks.idle_blocks} CUDA blocks`} /></Panel>
-      </div>
+      <ul className="flex flex-wrap gap-x-8 gap-y-2 rounded-xl border border-line bg-surface px-5 py-3.5 text-[15px] text-ink-2">
+        <li><b className="text-ink">{c.pilot.model}</b>: {c.pilot.configurations} configurations × {c.pilot.backends.length} backends ({c.pilot.backends.join(", ")}), {c.pilot.reps} repetition</li>
+        <li><b className="num text-ink">{c.pilot.tasks}</b> development tasks (in the holdout: {c.pilot.in_holdout}, in the cost set: {c.pilot.in_cost_set})</li>
+        <li>blocks complete: <b className="num text-ink">{c.blocks.complete} of {c.blocks.ended}</b>, {c.blocks.shared_node} on a shared node, {c.blocks.warmups} warm-ups timed</li>
+        <li>GPU idle power: <b className="num text-ink">{c.blocks.idle_mean_w.toFixed(1)} W</b> (pooled, {c.blocks.idle_s} s window, {c.blocks.idle_blocks} CUDA blocks)</li>
+      </ul>
       <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-5">
         <Panel title="Wall time per episode, configurations pooled">
           <div className="space-y-4">
@@ -310,7 +314,7 @@ export function CostScreen({ data }: { data?: Data }) {
             {Object.entries(c.coverage as Record<string, number>).map(([k, v]) => (
               <li key={k} className="flex items-center justify-between"><code className="mono text-[14px]">{k}</code><span className="num font-semibold">{v.toFixed(2)}</span></li>
             ))}
-            <li className="flex items-center justify-between"><code className="mono text-[14px]">extra_tokens_r2c</code><span className="text-[13px] text-muted">{c.r2c_coverage == null ? "no R2c block in the pilot" : c.r2c_coverage.toFixed(2)}</span></li>
+            <li className="flex items-center justify-between"><code className="mono text-[14px]">extra_tokens_r2c</code><span className="text-[14px] text-muted">{c.r2c_coverage == null ? "no R2c block in the pilot" : c.r2c_coverage.toFixed(2)}</span></li>
             <li className="flex items-center justify-between"><span className="text-[14px]">memory peak recorded</span><span className="num font-semibold">{c.memory_blocks[0]} of {c.memory_blocks[1]} blocks</span></li>
           </ul>
         </Panel>
@@ -325,7 +329,7 @@ export function CostScreen({ data }: { data?: Data }) {
         </Panel>
         <Panel title={`Full CPU arm (${c.estimate.what})`} aside={`${c.estimate.tasks} cost-set tasks × ${c.estimate.reps} repetitions, ${c.estimate.nodes} whole nodes`} pad={false}>
           <table className="w-full text-[15px]">
-            <thead><tr className="text-[12.5px] text-muted"><th className="px-5 py-2 text-left font-medium">node-hours</th><th className="text-right font-medium">low</th><th className="px-5 text-right font-medium">high</th></tr></thead>
+            <thead><tr className="text-[13px] text-muted"><th className="px-5 py-2 text-left font-medium">node-hours</th><th className="text-right font-medium">low</th><th className="px-5 text-right font-medium">high</th></tr></thead>
             <tbody>
               {c.estimate.node_hours.map((r: any) => (
                 <tr key={r.model} className={cx("border-t border-line/70", r.model === "total" && "font-bold")}><td className="px-5 py-1.5"><code className="mono">{r.model}</code></td><td className="num text-right">{r.low.toFixed(0)}</td><td className="num px-5 text-right">{r.high.toFixed(0)}</td></tr>
@@ -335,7 +339,7 @@ export function CostScreen({ data }: { data?: Data }) {
               ))}
             </tbody>
           </table>
-          <p className="px-5 py-3 text-[13px] text-muted">Low: Q8_0 (no CPU measurement) costed as {c.estimate.low_as}; high: as {c.estimate.high_as}. LFM2.5-1.2B has no CPU run: seconds per prompt token {c.estimate.lfm_note}.</p>
+          <p className="px-5 py-3 text-[14px] text-muted">Low: Q8_0 (no CPU measurement) costed as {c.estimate.low_as}; high: as {c.estimate.high_as}. LFM2.5-1.2B has no CPU run: seconds per prompt token {c.estimate.lfm_note}.</p>
         </Panel>
       </div>
       <Note><Lock size={14} className="mr-1 inline" />Not shown: any repair-vs-Q4_0 cost. That is a confirmatory RQ4 claim; it is filed on OSF first and measured only on the cost set.</Note>

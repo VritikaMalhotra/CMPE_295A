@@ -14,17 +14,18 @@ function pretty(s: string) {
   }
 }
 
-export function StepDrawer({ sel, onClose, showTiming }: {
-  sel: { key: ConfigKey; step: Step } | null; onClose: () => void; showTiming: boolean;
+export function StepDrawer({ sel, onClose, showTiming, side = "right" }: {
+  sel: { key: ConfigKey; step: Step } | null; onClose: () => void; showTiming: boolean; side?: "left" | "right";
 }) {
   const s = sel?.step;
   const st = sel ? LANE_STYLE[sel.key] : null;
   return (
     <Dialog.Root open={!!sel} onOpenChange={(o) => !o && onClose()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-ink/20 data-[state=open]:animate-in" />
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-ink/10" />
         <Dialog.Content
-          className="fixed inset-y-0 right-0 z-50 flex w-[min(640px,92vw)] flex-col border-l border-line bg-surface shadow-[-12px_0_40px_rgba(0,0,0,0.12)] outline-none">
+          className={cx("fixed inset-y-0 z-50 flex w-[min(620px,46vw)] flex-col border-line bg-surface outline-none",
+            side === "right" ? "right-0 border-l shadow-[-12px_0_40px_rgba(0,0,0,0.12)]" : "left-0 border-r shadow-[12px_0_40px_rgba(0,0,0,0.12)]")}>
           {s && st && (
             <>
               <header className="flex items-start justify-between gap-4 border-b border-line px-6 py-4" style={{ boxShadow: `inset 0 3px 0 ${st.color}` }}>
@@ -40,7 +41,7 @@ export function StepDrawer({ sel, onClose, showTiming }: {
                 <Section title="Classification (codebook v0)">
                   <ClassBadge cls={s.failure_class} />
                   <p className="mt-2 text-[14px] leading-snug text-ink-2">{info(s.failure_class).why}</p>
-                  <p className="mt-1 text-[13px] text-muted">The rules are checked in order; the first that fires gives the class.</p>
+                  <p className="mt-1 text-[14px] text-muted">The rules are checked in order; the first that fires gives the class.</p>
                 </Section>
                 <Section title="Model output (raw)">
                   <Pre>{s.raw_text || "(empty)"}</Pre>
@@ -99,7 +100,7 @@ export function StepDrawer({ sel, onClose, showTiming }: {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section>
-      <h3 className="mb-2 text-[13px] font-bold uppercase tracking-[0.05em] text-muted">{title}</h3>
+      <h3 className="mb-2 text-[14px] font-bold uppercase tracking-[0.05em] text-muted">{title}</h3>
       {children}
     </section>
   );
@@ -107,7 +108,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 function Pre({ children, muted }: { children: ReactNode; muted?: boolean }) {
   return (
-    <pre className={cx("mono overflow-x-auto whitespace-pre-wrap break-words rounded-lg border border-line px-4 py-3 text-[13.5px] leading-relaxed",
+    <pre className={cx("mono overflow-x-auto whitespace-pre-wrap break-words rounded-lg border border-line px-4 py-3 text-[14.5px] leading-relaxed",
       muted ? "bg-ground text-ink-2" : "bg-sunk/60 text-ink")}>{children}</pre>
   );
 }
@@ -115,7 +116,7 @@ function Pre({ children, muted }: { children: ReactNode; muted?: boolean }) {
 function Field({ k, v }: { k: string; v: ReactNode }) {
   return (
     <div>
-      <dt className="text-[12px] text-muted">{k}</dt>
+      <dt className="text-[13px] text-muted">{k}</dt>
       <dd className="num font-semibold">{v}</dd>
     </div>
   );

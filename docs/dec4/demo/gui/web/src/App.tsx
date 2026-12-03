@@ -110,7 +110,7 @@ export default function App() {
   return (
     <Tooltip.Provider>
       <div className="grid h-dvh grid-cols-[272px_minmax(0,1fr)] overflow-hidden">
-        <Rail screen={screen} go={go} status={status.data} running={Object.fromEntries(Object.entries(runs).map(([k, r]) => [k, r.state.status]))} />
+        <Rail screen={screen} go={go} status={status.data} running={Object.fromEntries(Object.entries(runs).map(([k, r]) => [k, r.state.status === "done" ? `done:${r.state.mode}` : r.state.status]))} />
         <main className="overflow-y-auto px-10 pb-12 pt-6" id="main">{body}</main>
       </div>
     </Tooltip.Provider>
@@ -120,7 +120,7 @@ export default function App() {
 function Rail({ screen, go, status, running }: { screen: ScreenId; go: (s: ScreenId) => void; status?: Status; running: Record<string, string> }) {
   return (
     <nav className="flex min-h-0 flex-col bg-rail text-rail-ink" aria-label="Screens">
-      <div className="px-6 pb-5 pt-7">
+      <div className="px-6 pb-4 pt-6">
         <div className="flex items-center gap-2.5">
           <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden>
             <rect x="3" y="8" width="26" height="5" rx="2.5" fill="var(--color-bf16)" />
@@ -128,12 +128,12 @@ function Rail({ screen, go, status, running }: { screen: ScreenId; go: (s: Scree
           </svg>
           <span className="text-[17px] font-bold leading-tight">Quantization testbed</span>
         </div>
-        <p className="mt-2 text-[13px] leading-snug text-rail-muted">Where 4-bit quantization breaks small tool-calling agents, and which repairs fix it</p>
+        <p className="mt-2 text-[14px] leading-snug text-rail-muted">Where 4-bit quantization breaks small tool-calling agents, and which repairs fix it</p>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
         {NAV.map((g) => (
-          <div key={g.group} className="mb-4">
-            <div className="px-3 pb-1.5 text-[12px] font-bold uppercase tracking-[0.08em] text-rail-muted">{g.group}</div>
+          <div key={g.group} className="mb-3">
+            <div className="px-3 pb-1.5 text-[13px] font-bold uppercase tracking-[0.08em] text-rail-muted">{g.group}</div>
             <ul className="space-y-0.5">
               {g.items.map((it) => {
                 const Icon = it.icon;
@@ -143,15 +143,15 @@ function Rail({ screen, go, status, running }: { screen: ScreenId; go: (s: Scree
                   <li key={it.id}>
                     <a href={`#/${it.id}`} onClick={(e) => { e.preventDefault(); go(it.id); }}
                       aria-current={active ? "page" : undefined}
-                      className={cx("flex h-10 items-center gap-3 rounded-lg px-3 text-[15px] transition-colors duration-150",
+                      className={cx("flex h-9 items-center gap-3 rounded-lg px-3 text-[15px] transition-colors duration-150",
                         active ? "bg-rail-2 text-white font-semibold" :"text-rail-ink/85 hover:bg-rail-2/70 hover:text-white")}>
                       <Icon size={17} className={active ? "text-white" : "text-rail-muted"} />
                       <span className="flex-1 truncate">{it.label}</span>
                       {it.live && (
-                        <span className={cx("inline-flex items-center gap-1 rounded px-1.5 text-[11px] font-bold tracking-[0.05em]",
-                          run === "running" ? "bg-bad text-white" : run === "done" ? "bg-rail-line text-rail-ink" : "text-rail-muted border border-rail-line")}>
+                        <span className={cx("inline-flex items-center gap-1 rounded px-1.5 text-[12px] font-bold tracking-[0.05em]",
+                          run === "running" ? "bg-bad text-white" : run?.startsWith("done") ? "bg-rail-line text-rail-ink" : "text-rail-muted border border-rail-line")}>
                           {run === "running" && <span className="live-dot inline-block size-1.5 rounded-full bg-white" />}
-                          {run === "running" ? "RUN" : run === "done" ? "DONE" : "LIVE"}
+                          {run === "running" ? "RUNNING" : run === "done:live" ? "RAN LIVE" : run === "done:replay" ? "REPLAYED" : "LIVE"}
                         </span>
                       )}
                     </a>
@@ -162,14 +162,15 @@ function Rail({ screen, go, status, running }: { screen: ScreenId; go: (s: Scree
           </div>
         ))}
       </div>
-      <div className="border-t border-rail-line px-6 py-4 text-[12.5px] leading-relaxed text-rail-muted">
+      <div className="border-t border-rail-line px-6 py-3 text-[13px] leading-relaxed text-rail-muted">
         <div className="flex items-center gap-2 text-rail-ink">
           <ShieldCheck size={15} className={status?.live ? "text-[#6fd38a]" : "text-rail-muted"} />
           {status ? (status.live ? "Live runs ready on this laptop" : "Replays only on this machine") : "Checking this laptop…"}
         </div>
         {status && <div className="mt-1">{status.device} · {status.gpu} · llama.cpp {status.llama_build?.replace(/^.*\(build (\d+).*$/, "build $1") ?? "missing"}</div>}
-        <div className="mt-2 flex items-center gap-1 whitespace-nowrap">
-          <Kbd>←</Kbd><Kbd>→</Kbd><span className="mr-3">screens</span><Kbd>R</Kbd><span className="mr-3">run live</span><Kbd>P</Kbd><span>replay</span>
+        <div className="mt-2.5 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1.5">
+          <span className="flex gap-1"><Kbd>←</Kbd><Kbd>→</Kbd></span><span>move between screens</span>
+          <span className="flex gap-1"><Kbd>R</Kbd><Kbd>P</Kbd></span><span>run live · replay</span>
         </div>
       </div>
     </nav>

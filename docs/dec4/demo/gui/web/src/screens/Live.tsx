@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Lanes } from "../components/Lanes";
 import { RunBar } from "../components/RunBar";
 import { StepDrawer } from "../components/StepDrawer";
-import { cx, Dot, Hash, Note, Panel, Tip } from "../components/ui";
+import { ClassBadge, cx, Dot, Hash, Note, Panel, Tip } from "../components/ui";
 import type { ConfigKey, Lane, RunState, Status, Step, TaskInfo } from "../lib/api";
 import { fmtBytes, pct } from "../lib/api";
 import { info } from "../lib/classes";
@@ -54,9 +54,10 @@ export function BreakScreen({ status, run, data }: { status?: Status; run: RunAp
       <RunBar op="break" status={status} run={s} onStart={run.start} liveLabel="Run both live" note="BF16 first, then Q4_0 · about 25 s" />
       <SpecLine task={task} run={s} />
       <ErrorLine run={s} onReplay={() => run.start("replay")} />
-      {task && <Lanes task={task} lanes={lanesFor(s, ["bf16", "q4_0"])} showTiming onSelect={(key, step) => setSel({ key, step })} />}
+      {task && <Lanes task={task} lanes={lanesFor(s, ["bf16", "q4_0"])} showTiming mode={s.mode}
+        selected={sel && { key: sel.key, turn: sel.step.turn, step: sel.step.step }} onSelect={(key, step) => setSel({ key, step })} />}
       {s.status === "done" && <BreakSummary run={s} />}
-      <StepDrawer sel={sel} onClose={() => setSel(null)} showTiming />
+      <StepDrawer sel={sel} onClose={() => setSel(null)} showTiming side={sel?.key === "bf16" ? "right" : "left"} />
     </Screen>
   );
 }
@@ -90,7 +91,8 @@ export function RepairScreen({ status, run, data }: { status?: Status; run: RunA
       <RunBar op="repair" status={status} run={s} onStart={run.start} liveLabel="Run both live" note="Q4_0, then Q4_0 + R1 · timing not shown on this screen" />
       <SpecLine task={task} run={s} />
       <ErrorLine run={s} onReplay={() => run.start("replay")} />
-      {task && <Lanes task={task} lanes={lanesFor(s, ["q4_0", "r1"])} showTiming={false} showParity={false} onSelect={(key, step) => setSel({ key, step })} />}
+      {task && <Lanes task={task} lanes={lanesFor(s, ["q4_0", "r1"])} showTiming={false} showParity={false} mode={s.mode}
+        selected={sel && { key: sel.key, turn: sel.step.turn, step: sel.step.step }} onSelect={(key, step) => setSel({ key, step })} />}
       <div className="grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-5">
         <RepairReading run={s} task={task} />
         <Panel title="What the registered tests say, on the holdout" aside={rq3 ? "confirmatory" : undefined}>
@@ -107,7 +109,7 @@ export function RepairScreen({ status, run, data }: { status?: Status; run: RunA
           ) : <p className="text-muted">Loading…</p>}
         </Panel>
       </div>
-      <StepDrawer sel={sel} onClose={() => setSel(null)} showTiming={false} />
+      <StepDrawer sel={sel} onClose={() => setSel(null)} showTiming={false} side={sel?.key === "q4_0" ? "right" : "left"} />
     </Screen>
   );
 }
@@ -128,15 +130,15 @@ function RepairReading({ run, task }: { run: RunState; task?: TaskInfo }) {
         <ul className="space-y-2 text-[15px] leading-snug text-ink-2">
           {fixed.map((s) => (
             <li key={`f${s.turn}`} className="flex gap-2"><Check size={18} className="mt-0.5 shrink-0 text-good-ink" aria-hidden />
-              <span>Turn {s.turn + 1} ({what(s.turn)}): Q4_0's <code className="mono">{s.failure_class}</code> step is gone with R1. The grammar fixes the <b className="text-ink">form</b> of a call.</span></li>
+              <span>Turn {s.turn + 1} ({what(s.turn)}): Q4_0's <ClassBadge cls={s.failure_class} size="sm" withShort={false} /> step is gone with R1. The grammar fixes the <b className="text-ink">form</b> of a call.</span></li>
           ))}
           {kept.map((s) => (
             <li key={`k${s.turn}`} className="flex gap-2"><X size={18} className="mt-0.5 shrink-0 text-bad-ink" aria-hidden />
-              <span>Turn {s.turn + 1} ({what(s.turn)}): still <code className="mono">{s.failure_class}</code>. The grammar allows plain text, so it cannot make the model <b className="text-ink">decide</b> to call.</span></li>
+              <span>Turn {s.turn + 1} ({what(s.turn)}): still <ClassBadge cls={s.failure_class} size="sm" withShort={false} />. The grammar allows plain text, so it cannot make the model <b className="text-ink">decide</b> to call.</span></li>
           ))}
           <li className="flex gap-2"><span className="w-[18px] shrink-0" />
-            <span>Episode: Q4_0 {q!.episode!.valid ? "passes" : "fails"}, with R1 {r!.episode!.valid ? "passes" : `still fails (${r!.episode!.error_type})`}.</span></li>
-          <li className="text-[13px] text-muted">One development episode illustrates; it does not measure. The registered test on the right does.</li>
+            <span>Episode: Q4_0 {q!.episode!.valid ? "passes" : "fails"}; with R1 it {r!.episode!.valid ? "passes" : `still fails (${r!.episode!.error_type})`}.</span></li>
+          <li className="text-[14px] text-muted">One development episode illustrates; it does not measure. The registered test on the right does.</li>
         </ul>
       )}
     </Panel>
@@ -146,9 +148,9 @@ function RepairReading({ run, task }: { run: RunState; task?: TaskInfo }) {
 function Share({ label, v, ci }: { label: string; v: number; ci: number[] }) {
   return (
     <div className="rounded-lg bg-ground px-4 py-3">
-      <div className="text-[13px] text-muted">{label}</div>
+      <div className="text-[14px] text-muted">{label}</div>
       <div className="num text-[28px] font-bold leading-tight">{pct(v)}</div>
-      <div className="num text-[13px] text-ink-2">95% CI {pct(ci[0])} to {pct(ci[1])}</div>
+      <div className="num text-[14px] text-ink-2">95% CI {pct(ci[0])} to {pct(ci[1])}</div>
     </div>
   );
 }
@@ -174,13 +176,13 @@ export function QuantizeScreen({ status, run }: { status?: Status; run: RunApi }
         <Arrow />
         <Panel className="min-w-0" title={<span className="inline-flex items-center gap-2"><FileBox size={17} aria-hidden />llama-quantize</span>}
           aside={s.header ? `llama.cpp ${s.header.llama_build?.replace(/^.*\(build (\d+).*$/, "build $1")}` : undefined}>
-          <code className="mono block truncate rounded-lg bg-sunk/70 px-3 py-2 text-[13.5px]">{s.header?.command ?? "llama-quantize --pure Qwen3-0.6B-BF16.gguf Qwen3-0.6B-Q4_0-pure.gguf Q4_0"}</code>
+          <code className="mono block truncate rounded-lg bg-sunk/70 px-3 py-2 text-[14.5px]">{s.header?.command ?? "llama-quantize --pure Qwen3-0.6B-BF16.gguf Qwen3-0.6B-Q4_0-pure.gguf Q4_0"}</code>
           <div className="mt-4 flex items-baseline justify-between text-[14px]">
             <span className="text-ink-2">tensors</span>
             <span className="num font-semibold">{i} / {n}</span>
           </div>
           <TensorStrip tensors={q.tensors} n={n} />
-          <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px] text-ink-2">
+          <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-[14px] text-ink-2">
             <span className="inline-flex items-center gap-1.5"><span className="inline-block size-2.5 rounded-sm bg-q40" />to Q4_0: <b className="num">{converted}</b></span>
             <span className="inline-flex items-center gap-1.5"><span className="inline-block size-2.5 rounded-sm bg-line-strong" />kept in F32 (norms): <b className="num">{q.tensors.length - converted}</b></span>
             {q.progress && running && <span className="mono truncate text-muted">{q.progress.tensor}</span>}
@@ -211,13 +213,13 @@ function FileCard({ title, color, file, bytes, sha, hashing, check, sub }: {
     <Panel className="min-w-0" title={<span className="inline-flex items-center gap-2"><Dot color={color} />{title}</span>}>
       <code className="mono block truncate text-[15px] font-semibold">{file}</code>
       <div className="num mt-2 text-[26px] font-bold leading-tight">{bytes ? fmtBytes(bytes) : <span className="text-line-strong">–</span>}</div>
-      {sub && <div className="text-[13px] text-ink-2">{sub}</div>}
-      <div className="mt-3 text-[13px] text-muted">SHA-256</div>
+      {sub && <div className="text-[14px] text-ink-2">{sub}</div>}
+      <div className="mt-3 text-[14px] text-muted">SHA-256</div>
       <div className="mt-0.5 min-h-6 text-[14px]">
         {sha ? <Hash value={sha} n={24} /> : hashing ? <span className="inline-flex items-center gap-1.5 text-ink-2"><Loader2 size={14} className="animate-spin" aria-hidden />computing</span> : <span className="text-line-strong">–</span>}
       </div>
       {check && (
-        <div className={cx("mt-2 inline-flex items-center gap-1.5 text-[13px] font-semibold", check.ok ? "text-good-ink" : "text-bad-ink")}>
+        <div className={cx("mt-2 inline-flex items-center gap-1.5 text-[14px] font-semibold", check.ok ? "text-good-ink" : "text-bad-ink")}>
           {check.ok ? <Check size={15} strokeWidth={3} aria-hidden /> : <X size={15} aria-hidden />}{check.text}
         </div>
       )}

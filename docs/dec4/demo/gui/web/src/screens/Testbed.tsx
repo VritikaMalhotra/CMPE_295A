@@ -52,7 +52,7 @@ export function ConfigScreen({ data }: { data?: Data }) {
                   <Stat label="run specs" value={fmtInt(reg.n)} sub={Object.entries(reg.by_benchmark).map(([b, n]) => `${fmtInt(n)} ${b.replace("bfcl_multi_turn_", "")}`).join(" · ")} />
                   <Stat label="experiment hash" value={<code className="mono">{reg.hash}</code>} />
                   <div>
-                    <div className="text-[13px] text-muted">in the filed pre-registration (§7)</div>
+                    <div className="text-[14px] text-muted">in the filed pre-registration (§7)</div>
                     <div className={cx("mt-1 inline-flex items-center gap-1.5 text-[18px] font-bold", reg.filed ? "text-good-ink" : "text-bad-ink")}>
                       {reg.filed ? <Check size={20} strokeWidth={3} /> : <X size={20} />}{reg.filed ? "listed" : "not listed"}
                     </div>
@@ -60,7 +60,7 @@ export function ConfigScreen({ data }: { data?: Data }) {
                 </div>
                 {reg.filed_lines[0] && (
                   <div>
-                    <div className="mb-1 text-[13px] text-muted">the row in docs/preregistration_osf.md (model | reference | 4-bit | CPU)</div>
+                    <div className="mb-1 text-[14px] text-muted">the row in docs/preregistration_osf.md (model | reference | 4-bit | CPU)</div>
                     <code className="mono block rounded-lg bg-sunk/70 px-3 py-2 text-[14px]">
                       {reg.filed_lines[0].split(reg.hash).map((part, i, arr) => (
                         <span key={i}>{part}{i < arr.length - 1 && <mark className="rounded bg-good-wash px-0.5 text-good-ink">{reg.hash}</mark>}</span>
@@ -69,7 +69,7 @@ export function ConfigScreen({ data }: { data?: Data }) {
                   </div>
                 )}
                 <table className="w-full text-[14px]">
-                  <thead><tr className="text-left text-[12.5px] text-muted"><th className="pb-1 font-medium">run_id</th><th className="font-medium">task</th><th className="font-medium">seed</th><th className="font-medium">format / backend</th></tr></thead>
+                  <thead><tr className="text-left text-[13px] text-muted"><th className="pb-1 font-medium">run_id</th><th className="font-medium">task</th><th className="font-medium">seed</th><th className="font-medium">format / backend</th></tr></thead>
                   <tbody className="mono num">
                     {reg.first.map((s) => (
                       <tr key={s.run_id} className="border-t border-line/70"><td className="py-1.5">{s.run_id}</td><td>{s.task_id}</td><td>{s.seed}</td><td>{s.variant} / {s.backend}</td></tr>
@@ -77,7 +77,7 @@ export function ConfigScreen({ data }: { data?: Data }) {
                   </tbody>
                 </table>
                 <div className="flex items-center justify-between">
-                  {c.ran.map((r) => <span key={r.dir} className="text-[13.5px] text-ink-2">Ran as <code className="mono">{r.dir}</code>: <b className="num">{fmtInt(r.episodes)}</b> episodes, <b className="num">{fmtInt(r.steps)}</b> steps</span>)}
+                  {c.ran.map((r) => <span key={r.dir} className="text-[14.5px] text-ink-2">Ran as <code className="mono">{r.dir}</code>: <b className="num">{fmtInt(r.episodes)}</b> episodes, <b className="num">{fmtInt(r.steps)}</b> steps</span>)}
                   <Button variant="ghost" onClick={expand} icon={<RefreshCw size={15} />}>Again</Button>
                 </div>
               </motion.div>
@@ -117,7 +117,7 @@ export function ClusterScreen({ data }: { data?: Data }) {
       <Panel title="Confirmatory submissions for Qwen3-0.6B" aside="recorded copy of holdout_submissions.txt" pad={false}>
         <table className="w-full text-[14.5px]">
           <thead>
-            <tr className="text-left text-[12.5px] text-muted">
+            <tr className="text-left text-[13px] text-muted">
               <th className="px-5 py-2 font-medium">submitted</th><th className="font-medium">stage</th><th className="font-medium">experiment hash</th><th className="font-medium">Slurm job</th><th className="font-medium">starts after</th><th className="pr-5 font-medium">note</th>
             </tr>
           </thead>
@@ -129,7 +129,7 @@ export function ClusterScreen({ data }: { data?: Data }) {
                 <td><code className="mono">{s.hash}</code></td>
                 <td className="num">{s.job}</td>
                 <td className="text-ink-2">{s.after ? `${s.after} jobs` : "no dependency"}</td>
-                <td className="pr-5 text-[13.5px] text-ink-2">{s.note}</td>
+                <td className="pr-5 text-[14.5px] text-ink-2">{s.note}</td>
               </tr>
             ))}
           </tbody>
@@ -143,7 +143,7 @@ export function ClusterScreen({ data }: { data?: Data }) {
 function PassStat({ ok }: { ok: boolean }) {
   return (
     <div>
-      <div className="text-[13px] text-muted">check</div>
+      <div className="text-[14px] text-muted">check</div>
       <div className={cx("mt-1 inline-flex items-center gap-1.5 text-[20px] font-bold", ok ? "text-good-ink" : "text-bad-ink")}>{ok ? <Check size={22} strokeWidth={3} /> : <X size={22} />}{ok ? "pass" : "fail"}</div>
     </div>
   );
@@ -170,9 +170,10 @@ export function RecordScreen({ data }: { data?: Data }) {
   return (
     <Screen title="The cluster's runs of the same episode"
       lede="The step logs the cluster wrote for these two run specs (CUDA, the pinned llama.cpp build): the source of the worked example. Development runs, seeds 1 to 4; the worked-example tool picked this episode, not a person.">
-      <Lanes task={r.task_info} lanes={lanes} showTiming showParity={false} onSelect={(key, step) => setSel({ key, step })} />
+      <Lanes task={r.task_info} lanes={lanes} showTiming showParity={false} mode="recorded"
+        selected={sel && { key: sel.key, turn: sel.step.turn, step: sel.step.step }} onSelect={(key, step) => setSel({ key, step })} />
       <Note>Recorded read-only copies in <code className="mono">docs/dec4/demo/recorded/</code>, made on 2026-11-30: <code className="mono">{r.sides.bf16.dir.split("/runs/")[1]}/steps/{r.sides.bf16.run_id}.jsonl</code> and <code className="mono">{r.sides.q4_0.dir.split("/runs/")[1]}/steps/{r.sides.q4_0.run_id}.jsonl</code>.</Note>
-      <StepDrawer sel={sel} onClose={() => setSel(null)} showTiming />
+      <StepDrawer sel={sel} onClose={() => setSel(null)} showTiming side={sel?.key === "bf16" ? "right" : "left"} />
     </Screen>
   );
 }
@@ -192,7 +193,7 @@ export function ClassesScreen({ data, live }: { data?: Data; live: RunState }) {
         <Panel pad={false}>
           <table className="w-full text-[14.5px]">
             <thead>
-              <tr className="text-left text-[12.5px] text-muted">
+              <tr className="text-left text-[13px] text-muted">
                 <th className="w-10 px-5 py-2 font-medium">#</th><th className="font-medium">class</th><th className="font-medium">decision rule (first match wins)</th>
                 <th className="w-[92px] text-right font-medium">cluster BF16</th><th className="w-[92px] pr-5 text-right font-medium">cluster Q4_0</th>
               </tr>
