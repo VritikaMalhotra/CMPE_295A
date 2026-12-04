@@ -6,6 +6,25 @@ spoken lines are the RUNBOOK's "What to say", unchanged except where a line name
 panel) and the turn numbers: **the GUI numbers turns from 1, the terminal from 0**, so the RUNBOOK's "turn 1" and
 "turn 3" are "turn 2" and "turn 4" here. Speakers cite no numbers; they point at the line on screen.
 
+## What the assignment asks, and where the recording shows it
+
+Canvas: "The early prototype should demonstrate: (1) core project functionality; (2) a basis for the broadening of
+functionality in CMPE 295B; (3) the integration of work from each team member; (4) the contribution of each team
+member to the early prototype." The Rubric column in the track gives the item(s) each segment covers.
+
+1. **Core functionality:** Config and registry (the hash recomputed live), BF16 vs Q4_0 (the testbed running live,
+   end to end), the cluster's runs, Failure classes, Damage map, Formats and repairs, Registered tests. The
+   optional Quantize and Repair R1 are live as well.
+2. **Basis for 295B:** Cost pipeline: the RQ4 harness (M6, the first 295B item) already runs end to end, reusing
+   the registry, runner, backends and profiler. Then the closing frame: M6 costs, M7 paper, M8 release.
+3. **Integration:** How a run flows shows the parts as one pipeline. On BF16 vs Q4_0, all three members' parts
+   run together in one episode, and the speaker says which part is whose.
+4. **Contribution:** three contribution segments, each placed where that member first presents, and each speaker
+   presents the parts they built.
+
+Four sentences are added to the RUNBOOK's lines so that the recording names these out loud: in shot 1 (what the
+viewer will see), shot 4 (integration), shot 9b (what 295B reuses) and shot 10 (summary).
+
 ## Roles
 
 - **Driver: the presenting Mac** (the only laptop set up for live runs: testbed environment, llama.cpp build
@@ -47,26 +66,26 @@ The track below is the RUNBOOK's 13-minute track; these are still open and are t
 
 Record → "Record on this Computer". The MP4 is written when the meeting ends.
 
-| Start | Length | Speaker | Screen (left rail) | Driver |
-|---|---|---|---|---|
-| 0:00 | 0:30 | Yashashav | tab 1: title frame | — |
-| 0:30 | 0:45 | Yashashav | tab 2: How a run flows | point at each box as it is named |
-| 1:15 | 1:00 | Yashashav | Config and registry | click **Expand and hash** |
-| 2:15 | 0:45 | Ekant | How a run flows | point at each box as it is named |
-| 3:00 | 1:00 | Ekant | Runs on the cluster | — |
-| *optional* | 0:20 | *open* | Quantize | `R` (about 2 s) |
-| 4:00 | 1:15 | Ekant | BF16 vs Q4_0 | `R` (about 25 s); when both lanes finish, click Q4_0's turn-4 step; `Esc` closes it |
-| 5:15 | 0:45 | Ekant | The cluster's runs | — |
-| 6:00 | 0:45 | Vritika | How a run flows | point at each box as it is named |
-| 6:45 | 1:00 | Vritika | Failure classes † | — |
-| *optional* | 1:00 | *open* | Repair R1 | `R` (about 20 s); then scroll to the registered results below the lanes |
-| 7:45 | 1:00 | Vritika | Damage map | hover a cell for its rates |
-| 8:45 | 1:15 | Yashashav | Formats and repairs | — |
-| 10:00 | 1:15 | Ekant | Registered tests | — |
-| 11:15 | 1:15 | Yashashav, then Ekant | Cost pipeline (295B) | — |
-| *optional* | 0:45 | *open* | Token view (Diagnostics) | `R` (about 25 s); hover a few shaded tokens |
-| 12:30 | 0:30 | all | tab 3: closing frame | — |
-| 13:00 | | | | stop recording; end the meeting so Zoom writes the file |
+| Start | Length | Speaker | Screen (left rail) | Driver | Rubric |
+|---|---|---|---|---|---|
+| 0:00 | 0:30 | Yashashav | tab 1: title frame | — | 1–4, named |
+| 0:30 | 0:45 | Yashashav | tab 2: How a run flows | point at each box as it is named | 3, 4 |
+| 1:15 | 1:00 | Yashashav | Config and registry | click **Expand and hash** | 1, 3 |
+| 2:15 | 0:45 | Ekant | How a run flows | point at each box as it is named | 3, 4 |
+| 3:00 | 1:00 | Ekant | Runs on the cluster | — | 1, 3 |
+| *optional* | 0:20 | *open* | Quantize | `R` (about 2 s) | 1 |
+| 4:00 | 1:15 | Ekant | BF16 vs Q4_0 | `R` (about 25 s); when both lanes finish, click Q4_0's turn-4 step; `Esc` closes it | 1, 3 |
+| 5:15 | 0:45 | Ekant | The cluster's runs | — | 1 |
+| 6:00 | 0:45 | Vritika | How a run flows | point at each box as it is named | 3, 4 |
+| 6:45 | 1:00 | Vritika | Failure classes † | — | 1, 3, 4 |
+| *optional* | 1:00 | *open* | Repair R1 | `R` (about 20 s); then scroll to the registered results below the lanes | 1 |
+| 7:45 | 1:00 | Vritika | Damage map | hover a cell for its rates | 1, 3 |
+| 8:45 | 1:15 | Yashashav | Formats and repairs | — | 1, 3 |
+| 10:00 | 1:15 | Ekant | Registered tests | — | 1, 3 |
+| 11:15 | 1:15 | Yashashav, then Ekant | Cost pipeline (295B) | — | 2, 3, 4 |
+| *optional* | 0:45 | *open* | Token view (Diagnostics) | `R` (about 25 s); hover a few shaded tokens | 1 |
+| 12:30 | 0:30 | all | tab 3: closing frame | — | 2; 1–4 summed up |
+| 13:00 | | | | stop recording; end the meeting so Zoom writes the file | |
 
 **If a live run fails** (error on screen, or nothing after 10 s): press `P` (or "Replay the rehearsal instead").
 The screen says REPLAY with the rehearsal's date; the speaker says "This is the rehearsal run on this laptop,
@@ -76,7 +95,8 @@ replayed." Carry on; don't restart the recording.
 
 **Shot 1 (Yashashav).** We study where, inside a small tool-calling agent's conversation, 4-bit quantization causes
 failures, and which repair fixes them at what cost. Each of us shows the part they built, in the order a run moves
-through the testbed.
+through the testbed. You'll see the prototype run end to end, live on this laptop; how each of our parts plugs into
+one pipeline, and who built it; and the pipeline that 295B builds on.
 
 **Contribution: Yashashav (0:45).** Text in the RUNBOOK, "Contribution segments" (draft; source tags and † are not
 spoken).
@@ -104,6 +124,9 @@ tool, so the status it reports is not the one the tool would return; at turn 4 i
 field, the step is malformed and the episode fails. *(Driver opens that step.)* The comparison line: up to the
 first sampled token that differs, the prompts and outputs here are identical to the cluster's recorded run, token
 for token. A different GPU need not repeat every token, so the measured results are the cluster's: next screen.
+*Integration (rubric 3):* In this one run, all three of our parts work together: Yashashav's registry builds the run
+specs, and Yashashav wrote this live driver; my runner, backends and step logger run and record it; Vritika's BFCL
+adapter and prompt format set up the task and the prompts, and Vritika's classifier rules † label each step.
 (While the steps appear, the driver points at them; nothing needs to be read out.)
 
 **Shot 5 (Ekant).** The measured runs of the same two specs on the cluster. They agree until turn 4, where Q4_0
@@ -115,9 +138,8 @@ worked-example tool picks the episode by a written rule, not by hand.
 **Shot 6 (Vritika) †.** Each step gets exactly one failure class; the first matching rule wins. The list comes from
 the codebook itself; the classifier applies the rules in this order. Two classes are marked proposed, for the
 advisor to confirm. The two right columns count the labels of the two cluster runs from the last screen. The
-agreement panel shows
-no κ yet: codebook v1 and the agreement study are the open M3 item, and no κ is shown until two people have
-labelled the steps.
+agreement panel shows no κ yet: codebook v1 and the agreement study are the open M3 item, and no κ is shown until
+two people have labelled the steps.
 
 **Repair R1 (optional).** Same 4-bit file, same seed; the decoder may only emit well-formed tool calls. The broken
 logout call comes out right, but the turn where the model answered without calling is still there: the grammar
@@ -140,7 +162,8 @@ RQ3 (do they fix the failures or only the score). The test code was written afte
 pilot on development tasks completed every block on both backends, with no other job on the nodes, and recorded
 every metric its configurations produce: latency, decode time, energy and idle power on the GPU, and memory. From
 its Q4_0 steps we measured the CPU speed and sized the full CPU runs; the CPU estimate shows the node-hours and the
-wall time. No repair-vs-Q4_0 cost is shown: that is a confirmatory claim, filed on OSF before any cost-set run.
+wall time. It reuses the registry, runner, backends and profiler, the same pipeline you just saw, so the 295B cost
+work builds on what runs today. No repair-vs-Q4_0 cost is shown: that is a confirmatory claim, filed on OSF before any cost-set run.
 **(Ekant)** The C4 plan is mine; Yashashav wrote the code and ran the pilot on my behalf (PR #12). The full CPU arm
 takes longer than the plan assumed, so its scope is still to be decided.
 
@@ -151,10 +174,12 @@ models' most likely next tokens differ, each samples its own, and from this toke
 later prompt differs too. Each generated token is shaded by its probability; the pointer shows its top five.
 
 **Shot 10 (all).** Repository and the embargoed OSF registration. Next: the RQ4 claims on OSF, then the cost runs;
-the core scope by Dec 11; in 295B, costs (M6), the workshop paper (M7) and the release (M8).
+the core scope by Dec 11; in 295B, costs (M6), the workshop paper (M7) and the release (M8). To sum up: the core
+pipeline runs end to end, each of our parts is in it, and 295B builds on it.
 
-Changed from the RUNBOOK's lines because a recording has no meeting around it: shot 9 drops "on today's agenda",
-and shot 9b says "still to be decided" for "a decision for today".
+Changed from the RUNBOOK's lines: the four added sentences above (shots 1, 4, 9b, 10); and, because a recording has
+no meeting around it, shot 9 drops "on today's agenda" and shot 9b says "still to be decided" for "a decision for
+today".
 
 ## After
 
