@@ -113,7 +113,7 @@ function Parting({ part }: { part: Part }) {
       <Note>
         Both runs sample with the same seed (temperature 0.7, top-k 20, top-p 0.8), each from its own probabilities: BF16 put {pctP(P(pa[index][1]))} on
         {" "}<code className="mono font-bold">{q(pa[index][0])}</code>, Q4_0 put {pctP(P(pb[index][1]))} on <code className="mono font-bold">{q(pb[index][0])}</code>.
-        {part.next === "differs" ? "From this token on the outputs differ, so the next prompts differ too. " : ""}One step of one development task: a diagnostic, not a registered measure.
+        {" "}{part.next === "differs" ? "From this token on the outputs differ, so the next prompts differ too. " : ""}One step of one development task: a diagnostic, not a registered measure.
       </Note>
     </div>
   );
