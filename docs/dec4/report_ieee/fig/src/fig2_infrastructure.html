@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fig. 2 Infrastructure</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+  /* exact figure size: IEEEtran text width x height, no margins */
+  @page { size: 7.16in 4.25in; margin: 0; }
+  html, body { width: 7.16in; height: 4.25in; overflow: hidden; }
+</style>
+</head>
+<body>
+<div id="fig" class="fig"></div>
+<script src="icons.js"></script>
+<script src="diagram.js"></script>
+<script>
+// All coordinates in CSS px (96 px = 1 in). Page: 7.16 in x 4.25 in = 687.36 x 408 px.
+const W = 687.36, H = 408;
+const f = new Fig({ w: W, h: H });
+const X0 = 2, X1 = 685;
+const B = (o) => o.y + o.h, R = (o) => o.x + o.w, cx = (o) => o.x + o.w / 2, cy = (o) => o.y + o.h / 2;
+
+// ---- outside the cluster (top band) ---------------------------------------------------
+const TOP = { y: 2, h: 52 };
+const inet = f.ext({ id: "inet", x: X0, y: TOP.y, w: 140, h: TOP.h,
+  title: "Internet services", lines: ["Hugging Face · GitHub", "PyPI / uv · OSF"] });
+const vpn = f.card({ id: "vpn", x: 186, y: TOP.y, w: 108, h: TOP.h,
+  title: "SJSU VPN", lines: ["Cisco Secure Client"] });
+const lap = f.card({ id: "lap", x: 338, y: TOP.y, w: 148, h: TOP.h,
+  title: "Member laptops", lines: ["code, tests, review", "llama.cpp CPU build (dev)"] });
+const fb = f.ext({ id: "fb", x: 542, y: TOP.y, w: X1 - 542, h: TOP.h,
+  title: 'Fallback hosts <span class="q">(off-cluster)</span>',
+  lines: ["Google Colab (M1 ran here)", "GCP L4 Spot VM"] });
+
+// ---- cluster ------------------------------------------------------------------------
+const CL = { x: X0, y: 80, w: X1 - X0 };
+const ROW1 = { y: 104, h: 52 };
+const GRP = { y: 182, h: 82 };
+const STO = { y: 290, h: 58 };
+CL.h = STO.y + STO.h + 8 - CL.y;
+f.cluster({ id: "hpc", x: CL.x, y: CL.y, w: CL.w, h: CL.h,
+  head: "<b>SJSU CoE HPC</b>", headX: 12, headY: CL.y + 7 });
+
+const login = f.card({ id: "login", x: 18, y: ROW1.y, w: 282, h: ROW1.h,
+  title: 'Login node <span class="q">· outbound internet</span>',
+  lines: ["git, downloads, sbatch / squeue"] });
+const slurm = f.card({ id: "slurm", x: 344, y: ROW1.y, w: 333, h: ROW1.h,
+  title: 'Slurm <span class="q">· account coe</span>',
+  lines: ["gpuqs ≤ 2 d 1 h · gpuqm ≤ 7 d 1 h · defq 6 h",
+          "no default walltime · GPUs/CPUs not fenced"] });
+
+f.group({ id: "grp", x: 10, y: GRP.y, w: 667, h: GRP.h,
+  label: 'Compute nodes · no outbound network' });
+const nY = GRP.y + 20, nH = GRP.h - 28, nW = (651 - 84 - 16) / 4;
+const p100 = f.card({ id: "p100", x: 18, y: nY, w: nW, h: nH, role: "infer",
+  title: "15 × P100 12 GB", lines: ["agent array tasks:", "llama-server + runner"] });
+const a100 = f.card({ id: "a100", x: 18 + nW + 84, y: nY, w: nW, h: nH, role: "user",
+  title: "4 × 4 A100 40 GB", lines: ["τ² simulated user + judge", "(cs002 excluded)"] });
+const h100 = f.card({ id: "h100", x: R(a100) + 8, y: nY, w: nW, h: nH, role: "train",
+  title: "3 × H100 80 GB", lines: ["QAD and control", "training (R3)"] });
+const cpu = f.card({ id: "cpu", x: R(h100) + 8, y: nY, w: nW, h: nH, role: "infer",
+  title: "24 CPU nodes", lines: ["CPU backend, labels,", "statistics, reports"] });
+
+const scratch = f.store({ id: "scratch", x: 18, y: STO.y, w: 312, h: STO.h,
+  title: '/scratch/cmpe295-bertin <span class="q">(shared, 12 TB free)</span>',
+  lines: ["models · envs · src (llama.cpp sm60/80/90)", "runs · cache (C4) · logs"] });
+const data = f.store({ id: "data", x: 400, y: STO.y, w: 269, h: STO.h,
+  title: "/data/cmpe295-bertin", lines: ["long-lived copies"] });
+
+// legend (same block as Fig. 1)
+f.legend({ x: X0 + 2, y: CL.y + CL.h + 8, cols: 2 });
+
+// ---- wires -----------------------------------------------------------------------------
+const midTop = (B(inet) + CL.y) / 2;
+// laptops -> VPN: ssh
+f.wire({ pts: [[lap.x, cy(lap)], [R(vpn), cy(lap)]], label: "ssh", at: [(lap.x + R(vpn)) / 2, cy(lap)] });
+// laptops -> fallback hosts (dashed)
+f.wire({ pts: [[R(lap), cy(lap)], [fb.x, cy(lap)]], dash: true, label: "fallback", at: [(R(lap) + fb.x) / 2, cy(lap)] });
+// VPN -> login node
+f.wire({ pts: [[cx(vpn), B(vpn)], [cx(vpn), login.y]] });
+// internet services <-> login node: fetch only
+const iX = 120;
+f.wire({ pts: [[iX, login.y], [iX, B(inet)]], heads: "both", label: "fetch only", at: [iX, midTop] });
+// login -> Slurm: sbatch
+f.wire({ pts: [[R(login), cy(login)], [slurm.x, cy(login)]], label: "sbatch", at: [(R(login) + slurm.x) / 2, cy(login)] });
+// Slurm -> compute nodes: jobs; requeue at walltime
+const jX = 520;
+f.wire({ pts: [[jX, B(slurm)], [jX, GRP.y]], label: "jobs; requeue at walltime", at: [jX, (B(slurm) + GRP.y) / 2] });
+// P100 -> A100: tau^2 turns via C4
+f.wire({ pts: [[R(p100), cy(p100)], [a100.x, cy(p100)]], label: "τ² turns via C4", at: [(R(p100) + a100.x) / 2, cy(p100)] });
+// compute nodes <-> /scratch: read models, write steps
+const sX = 168;
+f.wire({ pts: [[sX, GRP.y + GRP.h], [sX, STO.y]], heads: "both", label: "read models, write steps",
+  at: [sX, (GRP.y + GRP.h + STO.y) / 2] });
+// /scratch -> /data: copies
+f.wire({ pts: [[R(scratch), cy(scratch)], [data.x, cy(scratch)]], label: "copies", at: [(R(scratch) + data.x) / 2, cy(scratch)] });
+
+f.render(document.getElementById("fig"));
+</script>
+</body>
+</html>

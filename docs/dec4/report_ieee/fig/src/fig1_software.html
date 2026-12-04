@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fig. 1 Software architecture</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+  /* exact figure size: IEEEtran text width x height, no margins */
+  @page { size: 7.16in 6in; margin: 0; }
+  html, body { width: 7.16in; height: 6in; overflow: hidden; }
+</style>
+</head>
+<body>
+<div id="fig" class="fig"></div>
+<script src="icons.js"></script>
+<script src="diagram.js"></script>
+<script>
+// All coordinates in CSS px (96 px = 1 in). Page: 7.16 in x 6 in = 687.36 x 576 px.
+const W = 687.36, H = 576;
+const f = new Fig({ w: W, h: H });
+
+// ---- grid -----------------------------------------------------------------
+const X0 = 2, X1 = 685;                 // drawing extent
+const CL = { x: X0, y: 146, w: X1 - X0 };  // cluster boundary
+const LC = { x: 10, w: 310 };           // left column (benchmark & episode)
+const RC = { x: 336, w: 341 };          // right column (training, inference)
+const GUT = 328;                        // gutter lane: run specs -> C2
+const LANE = 42;                        // left lane: external -> C1, C2 -> C5
+const LBLX = 54;                        // left-column label start (after the lane)
+
+// rows
+const EC = { y: 2, h: 52 };
+const EXT = { y: 74, h: 52 };
+const TR = { y: 182, h: 90 };           // training layer
+const INF = { y: 292, h: 118 };         // inference layer
+const MS = { y: 430, h: 76 };           // measurement layer
+CL.h = MS.y + MS.h + 6 - CL.y;
+const BOT = { y: CL.y + CL.h + 14 };
+
+// ---- experiment control -----------------------------------------------------
+f.layer({ id: "ec", x: X0, y: EC.y, w: X1 - X0, h: EC.h, role: "testbed",
+  label: "Experiment<br>control", labelX: 12, labelY: EC.y + 15 });
+const c11 = f.card({ id: "C11", x: 96, y: EC.y + 6, w: X1 - 8 - 96, h: EC.h - 12, badge: "C11",
+  title: "Experiment Config &amp; Registry",
+  lines: ["@yaml YAML grid: model × format × backend × repair × benchmark × seed · @git Git · @dvc DVC / @huggingface HF Hub · sbatch array jobs"] });
+
+// ---- external services --------------------------------------------------------
+const bench = f.ext({ id: "bench", x: X0, y: EXT.y, w: 148, h: EXT.h,
+  title: "Benchmark repos", lines: ["BFCL multi-turn,", "τ²-bench-verified"] });
+const sim = f.ext({ id: "sim", x: 158, y: EXT.y, w: 160, h: EXT.h,
+  title: "Simulator VM", lines: ["@googlecloud GCP L4 Spot · llama-server", "open GGUF user + judge"] });
+const hf = f.ext({ id: "hf", x: 344, y: EXT.y, w: 192, h: EXT.h,
+  title: "@huggingface Hugging Face Hub", lines: ["open weights: Qwen3,", "LFM2.5, SmolLM3"] });
+
+// ---- cluster ----------------------------------------------------------------
+f.cluster({ id: "hpc", x: CL.x, y: CL.y, w: CL.w, h: CL.h,
+  head: "<b>SJSU CoE HPC</b> · Slurm · Linux · no root<br>login node stages model files",
+  headX: LBLX, headY: CL.y + 7 });
+
+// benchmark & episode layer (left column)
+const BE = { y: TR.y, h: INF.y + INF.h - TR.y };
+f.layer({ id: "be", x: LC.x, y: BE.y, w: LC.w, h: BE.h, role: "testbed",
+  label: "Benchmark &amp; episode layer", labelX: LBLX });
+const rowY = BE.y + 20, rowH = 64;
+const c1 = f.card({ id: "C1", x: 18, y: rowY, w: 136, h: rowH, badge: "C1", title: "Benchmark Adapter",
+  lines: ["@python Python loaders: tasks,", "tool schemas, tool execution", "envs, official scorer"] });
+const c4 = f.card({ id: "C4", x: 162, y: rowY, w: 150, h: rowH, role: "user", badge: "C4",
+  title: "Simulated-User Cache", lines: ["@sqlite SQLite, SHA-256 keys", "VM-hour ledger", "in-job proxy"] });
+const c2y = rowY + rowH + 24;
+const c2 = f.card({ id: "C2", x: 18, y: c2y, w: 222, h: BE.y + BE.h - 6 - c2y, badge: "C2",
+  title: "Episode Runner",
+  lines: ["@python Python asyncio · fixed seeds", "chat template · tool-call parser",
+          "turn loop · step limits", "resumes from the registry", "after a walltime kill"] });
+
+// training & export layer (right column, top)
+f.layer({ id: "tr", x: RC.x, y: TR.y, w: RC.w, h: TR.h, role: "train",
+  label: "Training &amp; export", labelR: "H100 / A100 nodes" });
+const trY = TR.y + 20, trH = TR.h - 26;
+const qad = f.card({ id: "C8", x: 344, y: trY, w: 170, h: trH, badge: "C8", title: "QAD Training Pipeline",
+  lines: ["@pytorch PyTorch · @huggingface Transformers · BF16", "R3 arms + train-longer control", "checkpoint 30 min · requeue"] });
+const exp = f.card({ id: "C8x", x: 530, y: trY, w: 139, h: trH, badge: "C8", title: "Export &amp; Verify",
+  lines: ["Q4_0 --pure writer ·", "llama-perplexity on", "both backends"] });
+
+// inference layer (right column, bottom)
+f.layer({ id: "inf", x: RC.x, y: INF.y, w: RC.w, h: INF.h, role: "infer",
+  label: "Inference", labelR: "P100 / compute nodes" });
+const infY = INF.y + 20, infH = 76;
+const c7 = f.card({ id: "C7", x: 344, y: infY, w: 120, h: infH, badge: "C7", title: "Repair Modules",
+  lines: ["R1 GBNF grammar", "R2 uniform, layer-,", "step-selective bits", "R3 checkpoints"] });
+const c3 = f.card({ id: "C3", x: 480, y: infY, w: 189, h: infH, badge: "C3", title: "Inference Backends",
+  html: '<div class="subchip">llama-server · @nvidia CUDA backend</div>' +
+        '<div class="subchip">llama-server · CPU backend</div>' +
+        '<div class="bd"><span class="ln">same GGUF file · raw /completion</span></div>' });
+const laneY = infY + infH + 10;
+
+// measurement & analysis layer (full width)
+f.layer({ id: "ms", x: LC.x, y: MS.y, w: RC.x + RC.w - LC.x, h: MS.h, role: "testbed",
+  label: "Measurement &amp; analysis", labelX: LBLX });
+const msY = MS.y + 20, msH = MS.h - 26, msW = (651 - 48) / 4;
+const mx = (i) => 18 + i * (msW + 16);
+const c5 = f.card({ id: "C5", x: mx(0), y: msY, w: msW, h: msH, badge: "C5", title: "Step Logger",
+  lines: ["@json JSONL per step", "→ @apacheparquet Parquet"] });
+const c6 = f.card({ id: "C6", x: mx(1), y: msY, w: msW, h: msH, badge: "C6", title: "Failure Classifier",
+  lines: ["@python Python rules +", "JSON Schema"] });
+const c10 = f.card({ id: "C10", x: mx(2), y: msY, w: msW, h: msH, badge: "C10", title: "Analysis &amp; Stats",
+  lines: ["@pandas pandas · @scipy SciPy ·", "statsmodels"] });
+const c9 = f.card({ id: "C9", x: mx(3), y: msY, w: msW, h: msH, badge: "C9", title: "Cost Profiler",
+  lines: ["@nvidia NVML (pynvml) · psutil ·", "server timings"] });
+
+// outputs + legend
+const outX = 340;
+const out = f.card({ id: "out", x: outX, y: BOT.y, w: X1 - outX, h: 48, title: "Outputs",
+  lines: ["damage map by format × backend (RQ1)", "repair comparison matrix (RQ2, RQ3) · cost table (RQ4) · paper figures"] });
+f.legend({ x: X0 + 2, y: BOT.y + 3, cols: 2 });
+
+// ---- wires (orthogonal; endpoints on box edges) ----------------------------------
+const B = (o) => o.y + o.h, R = (o) => o.x + o.w, cx = (o) => o.x + o.w / 2, cy = (o) => o.y + o.h / 2;
+const gap1 = (EC.y + EC.h + EXT.y) / 2;           // between experiment control and externals
+const gap2 = (B(bench) + CL.y) / 2;                // between externals and cluster
+const gap3 = (B(f.containers.find(c => c.id === "inf")) + MS.y) / 2;
+
+// C11 -> C2: run specs -> Slurm jobs (down the gutter, into C2's right edge)
+f.wire({ pts: [[GUT, B(c11)], [GUT, c2.y + 12], [R(c2), c2.y + 12]],
+  label: "run specs → Slurm jobs", at: [GUT, gap1] });
+// C11 -> training layer: training & export specs
+const bX = 552;
+f.wire({ pts: [[bX, B(c11)], [bX, TR.y]], label: "training &amp; export specs", at: [bX, gap1] });
+// Benchmark repos -> C1: tasks, schemas
+f.wire({ pts: [[LANE, B(bench)], [LANE, c1.y]], label: "tasks, schemas", at: [LANE, gap2] });
+// C4 <-> Simulator VM: cache misses (two-headed)
+const dX = 290;
+f.wire({ pts: [[dX, c4.y], [dX, B(sim)]], heads: "both", label: "cache misses", at: [dX, gap2] });
+// HF Hub -> C8: BF16 weights
+const eX = 480;
+f.wire({ pts: [[eX, B(hf)], [eX, qad.y]], label: "BF16 weights", at: [eX, gap2] });
+// C1 -> C2: normalized tasks
+const gapRow = (B(c1) + c2.y) / 2;
+f.wire({ pts: [[87, B(c1)], [87, c2.y]], label: "normalized tasks", at: [87, gapRow] });
+// C2 -> C4: user turns (tau^2 only)
+f.wire({ pts: [[200, c2.y], [200, B(c4)]], label: "user turns (τ² only)", at: [200, gapRow] });
+// C8 -> C8 (QAD -> export)
+f.wire({ pts: [[R(qad), cy(qad)], [exp.x, cy(qad)]] });
+// C8 -> C7: GGUF Q4_0 files
+const gX = 420;
+f.wire({ pts: [[gX, B(qad)], [gX, c7.y]], label: "GGUF Q4_0 files", at: [gX, (TR.y + TR.h + INF.y) / 2] });
+// C2 -> C7: prompt
+const pY = cy(c7) - 6;
+f.wire({ pts: [[R(c2), pY], [c7.x, pY]], label: "prompt", at: [(R(c2) + LC.x + LC.w) / 2, pY] });
+// C7 -> C3
+f.wire({ pts: [[R(c7), pY], [c3.x, pY]] });
+// C3 -> C2: output, timings (under C7 through the lane)
+f.wire({ pts: [[c3.x + 14, B(c3)], [c3.x + 14, laneY], [R(c2), laneY]],
+  label: "output, timings", at: [cx(c7), laneY] });
+// C2 -> C5: step records
+f.wire({ pts: [[LANE, B(c2)], [LANE, c5.y]], label: "step records", at: [LANE, gap3] });
+// C3 -> C9: power, memory, clocks
+const pwX = 610;
+f.wire({ pts: [[pwX, B(c3)], [pwX, c9.y]], label: "power, memory, clocks", at: [pwX, gap3] });
+// C5 -> C6 -> C10 <- C9
+f.wire({ pts: [[R(c5), cy(c5)], [c6.x, cy(c5)]] });
+f.wire({ pts: [[R(c6), cy(c6)], [c10.x, cy(c6)]] });
+f.wire({ pts: [[c9.x, cy(c9)], [R(c10), cy(c9)]] });
+// C10 -> Outputs
+f.wire({ pts: [[cx(c10), B(c10)], [cx(c10), out.y]] });
+
+f.render(document.getElementById("fig"));
+</script>
+</body>
+</html>
