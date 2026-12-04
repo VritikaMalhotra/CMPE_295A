@@ -188,7 +188,7 @@ def main() -> None:
         comps = own.get(first, [])
         lst = ", ".join(comps[:-1]) + (" and " if len(comps) > 1 else "") + comps[-1] if comps else ""
         return ("\\begin{IEEEbiographynophoto}{" + names[first] + "}\nis a graduate student in the M.S. Software "
-                "Engineering program at San Jos\\'{e} State University, San Jos\\'{e}, CA, USA (expected May 2027). "
+                "Engineering program at San Jose State University, San Jose, CA, USA (expected May 2027). "
                 + (f"In this project, {names[first].split()[-1] if first != 'Yashashav' else 'Devalapalli Kamalraj'} owns components {lst} of the testbed (Table~\\ref{{tab:components}})." if lst else "")
                 + "\n\\end{IEEEbiographynophoto}\n")
 
@@ -255,8 +255,8 @@ TEMPLATE = r"""%% Built by build_ieee.py from ../report/*.md; edit the sources, 
 
 \author{\IEEEauthorblockN{@@AUTHORS@@} \\
  \IEEEauthorblockA{Computer Engineering Department\\
- San Jos\'{e} State University (SJSU)\\
- San Jos\'{e}, CA, USA}
+ San Jose State University (SJSU)\\
+ San Jose, CA, USA}
 }
 
 \maketitle
