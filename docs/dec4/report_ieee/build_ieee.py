@@ -75,7 +75,6 @@ def inline(text: str) -> str:
     text = re.sub(r"`([^`]+)`", lambda m: stash(r"\texttt{" + esc(m.group(1)) + "}"), text)
     text = re.sub(r"https?://[^\s)]+?(?=[.,;]?(?:\s|$|\)))", lambda m: stash(r"\url{" + m.group(0) + "}"), text)
     text = re.sub(r"pass\^k", lambda m: stash(r"pass\textsuperscript{$k$}"), text)
-    text = re.sub(r"\b[a-z_]+\([a-z_, ]+\)", lambda m: stash(r"\mbox{" + esc(m.group(0)) + "}"), text)
     text = re.sub(r"\bTable (\d)\b", lambda m: stash(r"Table~\ref{" + TAB[int(m.group(1))] + "}"), text)
     text = re.sub(r"\bFigures 1 and 2\b", lambda m: stash(r"Figs.~\ref{fig:software} and~\ref{fig:infrastructure}"), text)
     text = re.sub(r"\bFigure (\d)\b", lambda m: stash(r"Fig.~\ref{" + ["fig:software", "fig:infrastructure"][int(m.group(1)) - 1] + "}"), text)
@@ -181,7 +180,7 @@ def main() -> None:
     front, ch1, ch2 = rd("front.md"), rd("ch1.md"), rd("ch2.md")
     abstract = re.search(r"# Abstract\s+(.+?)\s+# Glossary", front, flags=re.S).group(1).strip()
     c1, c2 = split(ch1), split(ch2)
-    proposed = "## Proposed Areas of Study and Academic Contribution" + c1["Proposed Areas of Study and Academic Contribution"]
+    proposed = c1["Proposed Areas of Study and Academic Contribution"]
     own = owners(ch2)
     names = {"Ekant": "Ekant Kapgate", "Vritika": "Vritika Malhotra", "Yashashav": "Yashashav Devalapalli Kamalraj"}
 
@@ -190,19 +189,29 @@ def main() -> None:
         lst = ", ".join(comps[:-1]) + (" and " if len(comps) > 1 else "") + comps[-1] if comps else ""
         return ("\\begin{IEEEbiographynophoto}{" + names[first] + "}\nis a graduate student in the M.S. Software "
                 "Engineering program at San Jos\\'{e} State University, San Jos\\'{e}, CA, USA (expected May 2027). "
-                + (f"In this project, {first} owns components {lst} of the testbed (Table~\\ref{{tab:components}})." if lst else "")
+                + (f"In this project, {names[first].split()[-1] if first != 'Yashashav' else 'Devalapalli Kamalraj'} owns components {lst} of the testbed (Table~\\ref{{tab:components}})." if lst else "")
                 + "\n\\end{IEEEbiographynophoto}\n")
 
     tex = TEMPLATE
     tex = tex.replace("@@TITLE@@", inline(TITLE))
+    tex = tex.replace("@@PDFTITLE@@", TITLE)
     tex = tex.replace("@@AUTHORS@@", ", ".join(AUTHORS))
     tex = tex.replace("@@ABSTRACT@@", inline(abstract))
     tex = tex.replace("@@KEYWORDS@@", KEYWORDS)
-    tex = tex.replace("@@INTRO@@", convert(c1["Introduction"], "subsection", "subsubsection")
-                      + convert(proposed, "subsection", "subsubsection"))
+    # Section I: the Word report's "Proposed Areas of Study and Academic Contribution" becomes subsections A-C
+    intro = convert(c1["Introduction"], "subsection", "subsubsection") + convert(proposed, "subsection", "subsection")
+    intro = intro.replace("\\subsection{Scope}", "\\subsection{Proposed Areas of Study}")
+    intro = intro.replace("\\subsection{Contributions}", "\\subsection{Academic Contribution}")
+    tex = tex.replace("@@INTRO@@", intro)
     tex = tex.replace("@@ARCH@@", convert(c2["Introduction"], "subsection", "subsubsection"))
     tex = tex.replace("@@DESIGN@@", convert(c2["Architecture Subsystems"], "subsection", "subsection"))
-    tex = tex.replace("@@RELATED@@", convert(c1["Current State of the Art"], "subsection", "subsection"))
+    # the repair-comparison table follows the benchmark table, so it floats with it instead of into the references
+    rel = convert(c1["Current State of the Art"], "subsection", "subsection")
+    start = rel.rfind("\\begin{table*}", 0, rel.index("\\label{tab:repairs}"))
+    end = rel.index("\\end{table*}\n", start) + len("\\end{table*}\n")
+    block, rel = rel[start:end], rel[:start] + rel[end:]
+    at = rel.index("\\end{table*}\n", rel.index("\\label{tab:benchmarks}")) + len("\\end{table*}\n")
+    tex = tex.replace("@@RELATED@@", rel[:at] + block + rel[at:])
     tex = tex.replace("@@LATER@@", LATER)
     tex = tex.replace("@@ACK@@", ACK)
     tex = tex.replace("@@BIOS@@", "\n".join(bio(n.split()[0]) for n in AUTHORS))
@@ -221,6 +230,7 @@ TEMPLATE = r"""%% Built by build_ieee.py from ../report/*.md; edit the sources, 
 \usepackage{algorithmic}
 \usepackage{array}
 \usepackage[hyphens]{url}
+\usepackage{cite}
 \ifCLASSOPTIONcompsoc
 \usepackage[caption=false,font=normalsize,labelfont=sf,textfont=sf]{subfig}
 \else
@@ -230,11 +240,13 @@ TEMPLATE = r"""%% Built by build_ieee.py from ../report/*.md; edit the sources, 
 \usepackage{mdwtab}
 \usepackage{multirow}
 \usepackage{graphicx}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={@@PDFTITLE@@}, pdfauthor={@@AUTHORS@@}}
 
 \def\figref#1{Fig.~\ref{#1}}
 \def\secref#1{Section~\ref{#1}}
 \def\tabref#1{Table~\ref{#1}}
-\hyphenation{op-tical net-works semi-conduc-tor}
+\hyphenation{op-tical net-works semi-conduc-tor decoding}
 
 \begin{document}
 \bstctlcite{IEEEexample:BSTcontrol}

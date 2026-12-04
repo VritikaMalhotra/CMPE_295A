@@ -113,13 +113,14 @@
         }
         let html = "";
         if (o.title || o.badge) {
-          html += `<div class="hd">${o.badge ? `<span class="badge">${o.badge}</span>` : ""}` +
+          html += `<div class="hd${o.wrapTitle ? " wrap" : ""}">${o.badge ? `<span class="badge">${o.badge}</span>` : ""}` +
             `<span class="ttl">${rich(o.title || "")}</span></div>`;
         }
         if (o.lines && o.lines.length) {
           html += `<div class="bd">${o.lines.map((l) => `<span class="ln">${rich(l)}</span>`).join("")}</div>`;
         }
         if (o.html) html += rich(o.html);
+        if (o.roles) html += `<div class="roles">${o.roles.map(([k, t]) => `<span class="role r-${k}">${t}</span>`).join("")}</div>`;
         const pad = o.kind === "store" ? { paddingTop: "8px" } : {};
         const d = H(html, "txt" + (o.align === "center" ? " center" : "") + (o.top ? " top" : ""),
           Object.assign({ left: px(o.x), top: px(o.y), width: px(o.w), height: px(o.h) }, pad, o.style || {}));
@@ -158,30 +159,36 @@
           el("path", { class: "head", d: `M${tip[0]},${tip[1]}L${px1},${py1}L${px2},${py2}Z` }, gW);
         }
         if (w.label) {
-          const c = H(rich(w.label), "chip", { left: px(w.at[0]), top: px(w.at[1]) });
+          const side = w.side === "right" ? { left: px(w.at[0] + 5) } : w.side === "left" ? { left: px(w.at[0] - 5) } : { left: px(w.at[0]) };
+          const c = H(rich(w.label), "chip" + (w.side ? " " + w.side : "") + (/<br>/.test(w.label) ? " two" : ""),
+            Object.assign(side, { top: px(w.at[1]) }));
           c.dataset.wire = this.wires.indexOf(w);
           this.chips.push(c);
         }
       }
 
       for (const L of this.legends) {
-        const items = [
-          ["testbed", "Testbed layer (Python 3.12)"],
-          ["infer", "Measured inference nodes"],
-          ["train", "Training nodes"],
-          ["user", "Simulated user (τ²)"],
-          ["ext", "External service"],
-          ["cluster", "SJSU CoE HPC cluster"],
-        ];
+        // one label per role, shared by both figures; each figure passes the keys it uses
+        const LABEL = {
+          testbed: "Testbed layer (Python 3.12)",
+          infer: "Measured inference",
+          train: "Training",
+          user: "Simulated user (τ²)",
+          ext: "External service",
+          cluster: "SJSU CoE HPC cluster",
+          group: "Compute-node group",
+        };
+        const items = L.items.map((k) => [k, LABEL[k]]);
         const sw = (k) => {
           const a = 'width="18" height="12" viewBox="0 0 18 12"';
           if (k === "ext") return `<svg ${a}><path class="s-ext" d="${roundRect(.5, .5, 17, 11, 3)}"/></svg>`;
-          if (k === "cluster") return `<svg ${a}><path class="s-cluster" d="${roundRect(.5, .5, 17, 11, 3)}"/></svg>`;
+          if (k === "cluster") return `<svg ${a}><path class="s-cluster" d="${roundRect(1, 1, 16, 10, 3)}"/></svg>`;
+          if (k === "group") return `<svg ${a}><path class="s-group" d="${roundRect(.5, .5, 17, 11, 3)}"/></svg>`;
           return `<svg ${a}><path class="s-layer r-${k}" d="${roundRect(.5, .5, 17, 11, 3)}"/></svg>`;
         };
         const d = H(items.map(([k, t]) => `<div class="it">${sw(k)}<span>${t}</span></div>`).join(""),
           "legend", { left: px(L.x), top: px(L.y),
-            gridTemplateColumns: `repeat(${L.cols || 3}, max-content)` });
+            gridTemplateColumns: `repeat(${L.cols || items.length}, max-content)` });
         this.labels.push(d);
       }
 
@@ -228,8 +235,30 @@
         fig.wires.forEach((w, i) => { for (let k = 0; k < w.pts.length - 1; k++) segs.push({ i, a: w.pts[k], b: w.pts[k + 1], lab: w.label || "#" + i }); });
         const segRect = (s, pad = 0.6) => ({ x: Math.min(s.a[0], s.b[0]) - pad, y: Math.min(s.a[1], s.b[1]) - pad,
           w: Math.abs(s.a[0] - s.b[0]) + 2 * pad, h: Math.abs(s.a[1] - s.b[1]) + 2 * pad });
+        // arrowhead boxes (tip back HEAD_L along the wire, +-HEAD_W across)
+        const headR = [];
+        fig.wires.forEach((w, i) => {
+          if (w.heads === "none") return;
+          const n = w.pts.length, ends = [[w.pts[n - 1], w.pts[n - 2]]];
+          if (w.heads === "both") ends.push([w.pts[0], w.pts[1]]);
+          for (const [tip, from] of ends) {
+            const dx = Math.sign(tip[0] - from[0]), dy = Math.sign(tip[1] - from[1]);
+            const xs = [tip[0], tip[0] - dx * HEAD_L], ys = [tip[1], tip[1] - dy * HEAD_L];
+            const x0 = Math.min(...xs) - (dy ? HEAD_W : 0), x1 = Math.max(...xs) + (dy ? HEAD_W : 0);
+            const y0 = Math.min(...ys) - (dx ? HEAD_W : 0), y1 = Math.max(...ys) + (dx ? HEAD_W : 0);
+            headR.push({ i, lab: w.label || "#" + i, r: { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } });
+          }
+        });
+        rep.chipHead = []; rep.danglingDot = [];
+        root.querySelectorAll(".ln, .chip, .subchip, .lbl, .chead").forEach((e) => {
+          e.innerHTML.split(/<br\s*\/?>/).forEach((seg) => {
+            const t = seg.replace(/<[^>]+>/g, "").trim();
+            if (/·$/.test(t) || /^·/.test(t)) rep.danglingDot.push(t.slice(-40));
+          });
+        });
         // 3. chips
         const chipR = fig.chips.map((c) => ({ r: R(c), t: c.textContent, wi: +c.dataset.wire }));
+        chipR.forEach((c) => headR.forEach((h) => { if (hit(c.r, h.r, -1.5)) rep.chipHead.push(c.t + " / head of " + h.lab); }));
         chipR.forEach((c, i) => {
           chipR.forEach((d, j) => { if (j > i && hit(c.r, d.r, -1)) rep.chipChip.push(c.t + " / " + d.t); });
           solid.forEach((b) => { if (hit(c.r, b, -1)) rep.chipBox.push(c.t + " / " + b.id); });

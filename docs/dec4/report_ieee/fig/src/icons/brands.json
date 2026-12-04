@@ -5,25 +5,17 @@
    "title": "Apache Parquet",
    "hex": "#50ABF1"
   },
-  "dvc": {
-   "title": "DVC",
-   "hex": "#13ADC7"
-  },
   "git": {
    "title": "Git",
    "hex": "#F03C2E"
-  },
-  "googlecloud": {
-   "title": "Google Cloud",
-   "hex": "#4285F4"
   },
   "huggingface": {
    "title": "Hugging Face",
    "hex": "#FFD21E"
   },
-  "json": {
-   "title": "JSON",
-   "hex": "#000000"
+  "numpy": {
+   "title": "NumPy",
+   "hex": "#013243"
   },
   "nvidia": {
    "title": "NVIDIA",
@@ -40,6 +32,10 @@
   "pytorch": {
    "title": "PyTorch",
    "hex": "#EE4C2C"
+  },
+  "r": {
+   "title": "R",
+   "hex": "#276DC3"
   },
   "scipy": {
    "title": "SciPy",

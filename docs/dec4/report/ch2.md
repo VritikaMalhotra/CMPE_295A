@@ -4,7 +4,7 @@ The testbed is an experiment pipeline built around a pluggable inference core. I
 
 The architecture is presented in two views. Figure 1 shows the software architecture: 11 components, C1 to C11, grouped by layer, with their function, technology, and data flow. Figure 2 shows the infrastructure: where each part runs on the SJSU CoE HPC cluster and how jobs and data move between the login node, the GPU and CPU compute nodes, and the shared storage. Every reported number comes from a cluster node named in its run manifest; the same code also runs on a laptop with llama.cpp's CPU backend for development.
 
-![Figure 1. Software architecture of the testbed. Components C1 to C11 are grouped by layer; each box gives the function and the technology, and arrows show data flow. The measured inference path runs on GPU and CPU compute nodes, and the training pipeline runs on H100 or A100 nodes of the same cluster.](fig1_software.png)
+![Figure 1. Software architecture of the testbed. Components C1 to C11 are grouped by layer; each box gives the function and the technology, arrows show data flow, and dashed boxes are external services. The pipeline ends in the outputs at the bottom. The measured inference path runs on GPU and CPU compute nodes, and the training pipeline runs on H100 or A100 nodes of the same cluster.](fig1_software.png)
 
 The architecture combines three styles, each chosen to meet a need of a controlled measurement study:
 
@@ -14,7 +14,7 @@ The architecture combines three styles, each chosen to meet a need of a controll
 
 A run proceeds as follows. C11 expands a configuration into run specifications and submits them as Slurm jobs. On a compute node, C2 starts an episode with a fixed seed, and C1 supplies the task, its tool schemas, and a tool environment. C2 renders the conversation with the model's own chat template, and the repair hook (C7) may attach a grammar or select a model copy. C3 sends the rendered prompt to llama-server on the CUDA or CPU backend and returns text, timings, and token counts, while the Cost Profiler (C9) samples power and memory. C2 parses any tool call, and the environment executes it; if the model answers in text, the next user turn comes from the task script (BFCL) or the simulated user (τ²-bench). The Step Logger (C5) appends the step record, and at the end of the episode, C1's official checker records the verdict. After a run, C5 writes Parquet tables, the Failure Classifier (C6) labels every step, and Analysis and Statistics (C10) runs the registered tests.
 
-![Figure 2. Infrastructure architecture on the SJSU CoE HPC cluster: the access path over the virtual private network, the login node, the Slurm partitions and node types with what each runs, and the shared group storage. Internet services are reached from the login node only.](fig2_infrastructure.png)
+![Figure 2. Infrastructure architecture on the SJSU CoE HPC cluster: the access path over the virtual private network, the login node, the Slurm partitions and node types with what each runs, and the shared group storage, with the members' laptops and the off-cluster fallback hosts used for development. Internet services are reached from the login node only.](fig2_infrastructure.png)
 
 ## Architecture Subsystems
 
