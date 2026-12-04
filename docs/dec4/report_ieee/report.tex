@@ -34,7 +34,8 @@
 \author{\IEEEauthorblockN{Ekant Kapgate, Vritika Malhotra, Yashashav Devalapalli Kamalraj} \\
  \IEEEauthorblockA{Computer Engineering Department\\
  San Jose State University (SJSU)\\
- San Jose, CA, USA}
+ San Jose, CA, USA \\
+ Email: \{ekant.kapgate, vritika.malhotra, yashashav.devalapallikamalraj\}@sjsu.edu}
 }
 
 \maketitle
@@ -249,7 +250,7 @@ Tool use turned language models into agents: Toolformer learned when to call an 
 \caption{Agent benchmarks compared on the properties that matter for measuring quantization damage.}\label{tab:benchmarks}
 \centering\footnotesize
 \setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.15}
-\begin{tabular}{>{\raggedright\arraybackslash}p{\dimexpr0.140\textwidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.163\textwidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.145\textwidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.205\textwidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.216\textwidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.131\textwidth-2\tabcolsep\relax}}
+\begin{tabular}{>{\raggedright\arraybackslash}p{\dimexpr0.184\textwidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.154\textwidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.137\textwidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.195\textwidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.205\textwidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.124\textwidth-2\tabcolsep\relax}}
 \hline
 \textbf{Benchmark} & \textbf{Multi-turn} & \textbf{Simulated user} & \textbf{Main metric} & \textbf{Error tolerance} & \textbf{Used here} \\ \hline
 BFCL single-turn & No & No & AST or execution match & None; one call scored & No \\
@@ -258,7 +259,7 @@ $\tau$-bench & Yes & Yes (LLM) & Final database state; pass\textsuperscript{$k$}
 $\tau^2$-bench & Yes & Yes (LLM, can act) & Final state and assertions; pass\textsuperscript{$k$} & Ends after 10 failed calls & Through verified \\
 $\tau^2$-bench-verified & Yes & Yes (LLM, can act) & As $\tau^2$-bench, corrected tasks & As $\tau^2$-bench & Yes \\
 ToolBench & Multi-step, one query & No & LLM-judged pass and win rate & Not applicable & No \\
-AgentBench & Yes (environment turns) & No & Per-environment score & Varies & No \\
+AgentBench~\cite{liu2024agentbench} & Yes (environment turns) & No & Per-environment score & Varies & No \\
 \hline
 \end{tabular}
 \end{table*}

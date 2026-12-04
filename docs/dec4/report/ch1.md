@@ -95,7 +95,7 @@ Table: Table 1. Agent benchmarks compared on the properties that matter for meas
 | τ²-bench | Yes | Yes (LLM, can act) | Final state and assertions; pass^k | Ends after 10 failed calls | Through verified |
 | τ²-bench-verified | Yes | Yes (LLM, can act) | As τ²-bench, corrected tasks | As τ²-bench | Yes |
 | ToolBench | Multi-step, one query | No | LLM-judged pass and win rate | Not applicable | No |
-| AgentBench | Yes (environment turns) | No | Per-environment score | Varies | No |
+| AgentBench [@liu2024agentbench] | Yes (environment turns) | No | Per-environment score | Varies | No |
 
 The error-tolerance column is where quantization damage hides. In Jang et al.'s study, no change in final τ²-bench score survived multiple-comparison correction, yet 4-bit weights amplified failures the models already made at full precision. Shrinking the error budget from 10 failures to 2 re-exposed a 17-point gap in the affected cell [@jang2026flat]. Failure taxonomies show why a single score is not enough: MAST annotated multi-agent traces with 14 failure modes [@cemri2025why], Xu et al. separate tool-selection from tool-usage hallucinations [@xu2025reducing], and SABER finds that deviations at state-changing steps decide task success while read-only deviations barely matter [@cuadron2025saber].
 

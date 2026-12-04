@@ -256,7 +256,8 @@ TEMPLATE = r"""%% Built by build_ieee.py from ../report/*.md; edit the sources, 
 \author{\IEEEauthorblockN{@@AUTHORS@@} \\
  \IEEEauthorblockA{Computer Engineering Department\\
  San Jose State University (SJSU)\\
- San Jose, CA, USA}
+ San Jose, CA, USA \\
+ Email: \{ekant.kapgate, vritika.malhotra, yashashav.devalapallikamalraj\}@sjsu.edu}
 }
 
 \maketitle

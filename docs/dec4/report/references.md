@@ -117,81 +117,84 @@ Rebuilt 2026-11-30 from the reference list of draft v1 (2026-11-19) so the repor
 38. Liquid AI. (2026, January 5). Introducing LFM2.5: The next generation of on-device AI [Blog post]. https://www.liquid.ai/blog/introducing-lfm2-5-the-next-generation-of-on-device-ai
    `liquid2026introducing`:
 
-39. Liu, Z., Oguz, B., Zhao, C., Chang, E., Stock, P., Mehdad, Y., Shi, Y., Krishnamoorthi, R., & Chandra, V. (2024). LLM-QAT: Data-free quantization aware training for large language models. In Findings of the Association for Computational Linguistics: ACL 2024 (pp. 467-484). https://aclanthology.org/2024.findings-acl.26/
+39. Liu, X., Yu, H., Zhang, H., Xu, Y., Lei, X., Lai, H., Gu, Y., Ding, H., Men, K., Yang, K., Zhang, S., Deng, X., Zeng, A., Du, Z., Zhang, C., Shen, S., Zhang, T., Su, Y., Sun, H., . . . Tang, J. (2024). AgentBench: Evaluating LLMs as agents. In International Conference on Learning Representations (ICLR 2024). https://doi.org/10.48550/arXiv.2308.03688
+   `liu2024agentbench`:
+
+40. Liu, Z., Oguz, B., Zhao, C., Chang, E., Stock, P., Mehdad, Y., Shi, Y., Krishnamoorthi, R., & Chandra, V. (2024). LLM-QAT: Data-free quantization aware training for large language models. In Findings of the Association for Computational Linguistics: ACL 2024 (pp. 467-484). https://aclanthology.org/2024.findings-acl.26/
    `liu2024llmqat`:
 
-40. Mao, H., Yan, F., Ji, C. C.-J., Huang, J., Suresh, V., Huang, Y., Yu, X., Gonzalez, J. E., & Patil, S. G. (2024, September 19). BFCL V3: Multi-turn & multi-step function calling [Blog post]. Gorilla, University of California, Berkeley. https://gorilla.cs.berkeley.edu/blogs/13_bfcl_v3_multi_turn.html
+41. Mao, H., Yan, F., Ji, C. C.-J., Huang, J., Suresh, V., Huang, Y., Yu, X., Gonzalez, J. E., & Patil, S. G. (2024, September 19). BFCL V3: Multi-turn & multi-step function calling [Blog post]. Gorilla, University of California, Berkeley. https://gorilla.cs.berkeley.edu/blogs/13_bfcl_v3_multi_turn.html
    `mao2024bfcl`:
 
-41. Miller, E. (2024). Adding error bars to evals: A statistical approach to language model evaluations (arXiv:2411.00640). arXiv. https://doi.org/10.48550/arXiv.2411.00640
+42. Miller, E. (2024). Adding error bars to evals: A statistical approach to language model evaluations (arXiv:2411.00640). arXiv. https://doi.org/10.48550/arXiv.2411.00640
    `miller2024adding`:
 
-42. Nosek, B. A., Ebersole, C. R., DeHaven, A. C., & Mellor, D. T. (2018). The preregistration revolution. Proceedings of the National Academy of Sciences, 115(11), 2600–2606. https://doi.org/10.1073/pnas.1708274114
+43. Nosek, B. A., Ebersole, C. R., DeHaven, A. C., & Mellor, D. T. (2018). The preregistration revolution. Proceedings of the National Academy of Sciences, 115(11), 2600–2606. https://doi.org/10.1073/pnas.1708274114
    `nosek2018preregistration`:
 
-43. OpenAI. (2024, August 6). Introducing Structured Outputs in the API [Blog post]. https://openai.com/index/introducing-structured-outputs-in-the-api/
+44. OpenAI. (2024, August 6). Introducing Structured Outputs in the API [Blog post]. https://openai.com/index/introducing-structured-outputs-in-the-api/
    `openai2024introducing`:
 
-44. Paramanayakam, V., Karatzas, A., Anagnostopoulos, I., & Stamoulis, D. (2025). Less is more: Optimizing function calling for LLM execution on edge devices. In 2025 Design, Automation & Test in Europe Conference (DATE). IEEE. https://arxiv.org/abs/2411.15399
+45. Paramanayakam, V., Karatzas, A., Anagnostopoulos, I., & Stamoulis, D. (2025). Less is more: Optimizing function calling for LLM execution on edge devices. In 2025 Design, Automation & Test in Europe Conference (DATE). IEEE. https://arxiv.org/abs/2411.15399
    `paramanayakam2025less`:
 
-45. Park, K., Wang, J., Berg-Kirkpatrick, T., Polikarpova, N., & D'Antoni, L. (2024). Grammar-aligned decoding. In Advances in Neural Information Processing Systems 37 (NeurIPS 2024). https://proceedings.neurips.cc/paper_files/paper/2024/hash/2bdc2267c3d7d01523e2e17ac0a754f3-Abstract-Conference.html
+46. Park, K., Wang, J., Berg-Kirkpatrick, T., Polikarpova, N., & D'Antoni, L. (2024). Grammar-aligned decoding. In Advances in Neural Information Processing Systems 37 (NeurIPS 2024). https://proceedings.neurips.cc/paper_files/paper/2024/hash/2bdc2267c3d7d01523e2e17ac0a754f3-Abstract-Conference.html
    `park2024grammar`:
 
-46. Park, Y., Hyun, J., Cho, S., Sim, B., & Lee, J. W. (2024). Any-precision LLM: Low-cost deployment of multiple, different-sized LLMs. In Proceedings of the 41st International Conference on Machine Learning (ICML 2024) (Proceedings of Machine Learning Research, Vol. 235, pp. 39682-39701). https://proceedings.mlr.press/v235/park24e.html
+47. Park, Y., Hyun, J., Cho, S., Sim, B., & Lee, J. W. (2024). Any-precision LLM: Low-cost deployment of multiple, different-sized LLMs. In Proceedings of the 41st International Conference on Machine Learning (ICML 2024) (Proceedings of Machine Learning Research, Vol. 235, pp. 39682-39701). https://proceedings.mlr.press/v235/park24e.html
    `park2024any`:
 
-47. Patil, S. G., Mao, H., Yan, F., Ji, C. C.-J., Suresh, V., Stoica, I., & Gonzalez, J. E. (2025). The Berkeley Function Calling Leaderboard (BFCL): From tool use to agentic evaluation of large language models. In Proceedings of the 42nd International Conference on Machine Learning (Proceedings of Machine Learning Research, Vol. 267, pp. 48371–48392). PMLR. https://proceedings.mlr.press/v267/patil25a.html
+48. Patil, S. G., Mao, H., Yan, F., Ji, C. C.-J., Suresh, V., Stoica, I., & Gonzalez, J. E. (2025). The Berkeley Function Calling Leaderboard (BFCL): From tool use to agentic evaluation of large language models. In Proceedings of the 42nd International Conference on Machine Learning (Proceedings of Machine Learning Research, Vol. 267, pp. 48371–48392). PMLR. https://proceedings.mlr.press/v267/patil25a.html
    `patil2025berkeley`:
 
-48. Patil, S. G., Zhang, T., Wang, X., & Gonzalez, J. E. (2024). Gorilla: Large language model connected with massive APIs. In Advances in Neural Information Processing Systems 37 (NeurIPS 2024). https://proceedings.neurips.cc/paper_files/paper/2024/hash/e4c61f578ff07830f5c37378dd3ecb0d-Abstract-Conference.html
+49. Patil, S. G., Zhang, T., Wang, X., & Gonzalez, J. E. (2024). Gorilla: Large language model connected with massive APIs. In Advances in Neural Information Processing Systems 37 (NeurIPS 2024). https://proceedings.neurips.cc/paper_files/paper/2024/hash/e4c61f578ff07830f5c37378dd3ecb0d-Abstract-Conference.html
    `patil2024gorilla`:
 
-49. Pineau, J., Vincent-Lamarre, P., Sinha, K., Larivière, V., Beygelzimer, A., d'Alché-Buc, F., Fox, E., & Larochelle, H. (2021). Improving reproducibility in machine learning research (A report from the NeurIPS 2019 reproducibility program). Journal of Machine Learning Research, 22, 1–20. https://www.jmlr.org/papers/v22/20-303.html
+50. Pineau, J., Vincent-Lamarre, P., Sinha, K., Larivière, V., Beygelzimer, A., d'Alché-Buc, F., Fox, E., & Larochelle, H. (2021). Improving reproducibility in machine learning research (A report from the NeurIPS 2019 reproducibility program). Journal of Machine Learning Research, 22, 1–20. https://www.jmlr.org/papers/v22/20-303.html
    `pineau2021improving`:
 
-50. Qin, Y., Liang, S., Ye, Y., Zhu, K., Yan, L., Lu, Y., Lin, Y., Cong, X., Tang, X., Qian, B., Zhao, S., Hong, L., Tian, R., Xie, R., Zhou, J., Gerstein, M., Li, D., Liu, Z., & Sun, M. (2024). ToolLLM: Facilitating large language models to master 16000+ real-world APIs. In International Conference on Learning Representations (ICLR 2024). https://proceedings.iclr.cc/paper_files/paper/2024/hash/28e50ee5b72e90b50e7196fde8ea260e-Abstract-Conference.html
+51. Qin, Y., Liang, S., Ye, Y., Zhu, K., Yan, L., Lu, Y., Lin, Y., Cong, X., Tang, X., Qian, B., Zhao, S., Hong, L., Tian, R., Xie, R., Zhou, J., Gerstein, M., Li, D., Liu, Z., & Sun, M. (2024). ToolLLM: Facilitating large language models to master 16000+ real-world APIs. In International Conference on Learning Representations (ICLR 2024). https://proceedings.iclr.cc/paper_files/paper/2024/hash/28e50ee5b72e90b50e7196fde8ea260e-Abstract-Conference.html
    `qin2024toolllm`:
 
-51. Ryskulov, B., García-Ferrero, I., Montero, D., Jansen, D., Hashemi, A., Garcia, J. R., Tiene, A., & Orús, R. (2026). Quantization-aware healing: A practical recipe for recovering compressed, 4-bit LLMs (arXiv:2608.20953). arXiv. https://doi.org/10.48550/arXiv.2608.20953
+52. Ryskulov, B., García-Ferrero, I., Montero, D., Jansen, D., Hashemi, A., Garcia, J. R., Tiene, A., & Orús, R. (2026). Quantization-aware healing: A practical recipe for recovering compressed, 4-bit LLMs (arXiv:2608.20953). arXiv. https://doi.org/10.48550/arXiv.2608.20953
    `ryskulov2026healing`:
 
-52. Sakizli, F. (2026). TSCG: Deterministic tool-schema compilation for agentic LLM deployments (arXiv:2605.04107). arXiv. https://doi.org/10.48550/arXiv.2605.04107
+53. Sakizli, F. (2026). TSCG: Deterministic tool-schema compilation for agentic LLM deployments (arXiv:2605.04107). arXiv. https://doi.org/10.48550/arXiv.2605.04107
    `sakizli2026tscg`:
 
-53. Schick, T., Dwivedi-Yu, J., Dessì, R., Raileanu, R., Lomeli, M., Hambro, E., Zettlemoyer, L., Cancedda, N., & Scialom, T. (2023). Toolformer: Language models can teach themselves to use tools. In Advances in Neural Information Processing Systems 36 (NeurIPS 2023). https://proceedings.neurips.cc/paper_files/paper/2023/hash/d842425e4bf79ba039352da0f658a906-Abstract-Conference.html
+54. Schick, T., Dwivedi-Yu, J., Dessì, R., Raileanu, R., Lomeli, M., Hambro, E., Zettlemoyer, L., Cancedda, N., & Scialom, T. (2023). Toolformer: Language models can teach themselves to use tools. In Advances in Neural Information Processing Systems 36 (NeurIPS 2023). https://proceedings.neurips.cc/paper_files/paper/2023/hash/d842425e4bf79ba039352da0f658a906-Abstract-Conference.html
    `schick2023toolformer`:
 
-54. Taheri, Y., Heydari, M. H., Naaman, E., & Fatemi, A. (2026). Small reasoning models are instruction followers in function calling (arXiv:2608.22472). arXiv. https://doi.org/10.48550/arXiv.2608.22472
+55. Taheri, Y., Heydari, M. H., Naaman, E., & Fatemi, A. (2026). Small reasoning models are instruction followers in function calling (arXiv:2608.22472). arXiv. https://doi.org/10.48550/arXiv.2608.22472
    `taheri2026small`:
 
-55. Tam, Z. R., Wu, C.-K., Tsai, Y.-L., Lin, C.-Y., Lee, H.-y., & Chen, Y.-N. (2024). Let me speak freely? A study on the impact of format restrictions on large language model performance. In Proceedings of the 2024 Conference on Empirical Methods in Natural Language Processing: Industry Track (pp. 1218–1236). Association for Computational Linguistics. https://aclanthology.org/2024.emnlp-industry.91/
+56. Tam, Z. R., Wu, C.-K., Tsai, Y.-L., Lin, C.-Y., Lee, H.-y., & Chen, Y.-N. (2024). Let me speak freely? A study on the impact of format restrictions on large language model performance. In Proceedings of the 2024 Conference on Empirical Methods in Natural Language Processing: Industry Track (pp. 1218–1236). Association for Computational Linguistics. https://aclanthology.org/2024.emnlp-industry.91/
    `tam2024let`:
 
-56. Tseng, A., Chee, J., Sun, Q., Kuleshov, V., & De Sa, C. (2024). QuIP#: Even better LLM quantization with Hadamard incoherence and lattice codebooks. In Proceedings of the 41st International Conference on Machine Learning (ICML 2024) (Proceedings of Machine Learning Research, Vol. 235). https://arxiv.org/abs/2402.04396
+57. Tseng, A., Chee, J., Sun, Q., Kuleshov, V., & De Sa, C. (2024). QuIP#: Even better LLM quantization with Hadamard incoherence and lattice codebooks. In Proceedings of the 41st International Conference on Machine Learning (ICML 2024) (Proceedings of Machine Learning Research, Vol. 235). https://arxiv.org/abs/2402.04396
    `tseng2024quip`:
 
-57. Wang, D., Kim, J., Han, S., Gudovskiy, D., Nakata, Y., Okuno, T., Peong, K., Jeon, K. E., Ko, J. H., Chen, Y., & Yang, H. (2026). MoBiQuant: Mixture-of-bits quantization for token-adaptive any-precision LLM (arXiv:2602.20191). arXiv. https://doi.org/10.48550/arXiv.2602.20191
+58. Wang, D., Kim, J., Han, S., Gudovskiy, D., Nakata, Y., Okuno, T., Peong, K., Jeon, K. E., Ko, J. H., Chen, Y., & Yang, H. (2026). MoBiQuant: Mixture-of-bits quantization for token-adaptive any-precision LLM (arXiv:2602.20191). arXiv. https://doi.org/10.48550/arXiv.2602.20191
    `wang2026mobiquant`:
 
-58. Willard, B. T., & Louf, R. (2023). Efficient guided generation for large language models (arXiv:2307.09702). arXiv. https://arxiv.org/abs/2307.09702
+59. Willard, B. T., & Louf, R. (2023). Efficient guided generation for large language models (arXiv:2307.09702). arXiv. https://arxiv.org/abs/2307.09702
    `willard2023efficient`:
 
-59. Xin, M., Priyadarshi, S., Xin, J., Kartal, B., Vavre, A., Thekkumpate, A. K., Chen, Z., Mahabaleshwarkar, A. S., Shahaf, I., Bercovich, A., Patel, K., Velury, S. V., Luo, C., Cheng, Z., Chen, J., Yu, C.-H., Ping, W., Rybakov, O., Tajbakhsh, N., . . . Mao, H. (2026). Quantization-aware distillation for NVFP4 inference accuracy recovery (arXiv:2601.20088). arXiv. https://doi.org/10.48550/arXiv.2601.20088
+60. Xin, M., Priyadarshi, S., Xin, J., Kartal, B., Vavre, A., Thekkumpate, A. K., Chen, Z., Mahabaleshwarkar, A. S., Shahaf, I., Bercovich, A., Patel, K., Velury, S. V., Luo, C., Cheng, Z., Chen, J., Yu, C.-H., Ping, W., Rybakov, O., Tajbakhsh, N., . . . Mao, H. (2026). Quantization-aware distillation for NVFP4 inference accuracy recovery (arXiv:2601.20088). arXiv. https://doi.org/10.48550/arXiv.2601.20088
    `xin2026qad`:
 
-60. Xu, H., Zhu, Z., Pan, L., Wang, Z., Zhu, S., Ma, D., Cao, R., Chen, L., & Yu, K. (2025). Reducing tool hallucination via reliability alignment. In Proceedings of the 42nd International Conference on Machine Learning (ICML 2025) (Proceedings of Machine Learning Research, Vol. 267). PMLR. https://icml.cc/virtual/2025/poster/45001
+61. Xu, H., Zhu, Z., Pan, L., Wang, Z., Zhu, S., Ma, D., Cao, R., Chen, L., & Yu, K. (2025). Reducing tool hallucination via reliability alignment. In Proceedings of the 42nd International Conference on Machine Learning (ICML 2025) (Proceedings of Machine Learning Research, Vol. 267). PMLR. https://icml.cc/virtual/2025/poster/45001
    `xu2025reducing`:
 
-61. Yang, A., Li, A., Yang, B., Zhang, B., Hui, B., Zheng, B., Yu, B., Gao, C., Huang, C., Lv, C., Zheng, C., Liu, D., Zhou, F., Huang, F., Hu, F., Ge, H., Wei, H., Lin, H., Tang, J., . . . Qiu, Z. (2025). Qwen3 technical report (arXiv:2505.09388). arXiv. https://arxiv.org/abs/2505.09388
+62. Yang, A., Li, A., Yang, B., Zhang, B., Hui, B., Zheng, B., Yu, B., Gao, C., Huang, C., Lv, C., Zheng, C., Liu, D., Zhou, F., Huang, F., Hu, F., Ge, H., Wei, H., Lin, H., Tang, J., . . . Qiu, Z. (2025). Qwen3 technical report (arXiv:2505.09388). arXiv. https://arxiv.org/abs/2505.09388
    `yang2025qwen3`:
 
-62. Yao, S., Shinn, N., Razavi, P., & Narasimhan, K. (2025). τ-bench: A benchmark for tool-agent-user interaction in real-world domains. In International Conference on Learning Representations (ICLR 2025). https://proceedings.iclr.cc/paper_files/paper/2025/hash/1b126cc38b8638e07bef37e7b2bb72bf-Abstract-Conference.html
+63. Yao, S., Shinn, N., Razavi, P., & Narasimhan, K. (2025). τ-bench: A benchmark for tool-agent-user interaction in real-world domains. In International Conference on Learning Representations (ICLR 2025). https://proceedings.iclr.cc/paper_files/paper/2025/hash/1b126cc38b8638e07bef37e7b2bb72bf-Abstract-Conference.html
    `yao2025taubench`:
 
-63. Yao, S., Zhao, J., Yu, D., Du, N., Shafran, I., Narasimhan, K., & Cao, Y. (2023). ReAct: Synergizing reasoning and acting in language models. In International Conference on Learning Representations (ICLR 2023). https://arxiv.org/abs/2210.03629
+64. Yao, S., Zhao, J., Yu, D., Du, N., Shafran, I., Narasimhan, K., & Cao, Y. (2023). ReAct: Synergizing reasoning and acting in language models. In International Conference on Learning Representations (ICLR 2023). https://arxiv.org/abs/2210.03629
    `yao2023react`:
 
-64. Yvinec, E., & Culliton, P. (2025, April 18). Gemma 3 QAT models: Bringing state-of-the-art AI to consumer GPUs. Google Developers Blog. https://developers.googleblog.com/en/gemma-3-quantized-aware-trained-state-of-the-art-ai-to-consumer-gpus/
+65. Yvinec, E., & Culliton, P. (2025, April 18). Gemma 3 QAT models: Bringing state-of-the-art AI to consumer GPUs. Google Developers Blog. https://developers.googleblog.com/en/gemma-3-quantized-aware-trained-state-of-the-art-ai-to-consumer-gpus/
    `yvinec2025gemma`:
 
