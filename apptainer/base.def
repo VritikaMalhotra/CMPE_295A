@@ -3,12 +3,16 @@
 # the pinned versions. Build on the CoE HPC login node (it has network; nothing is compiled here):
 #   apptainer build --fakeroot $CMPE295_GROUP/containers/testbed-base.sif apptainer/base.def
 # Stage B (apptainer/testbed.def) compiles llama.cpp offline inside a job.
-# Pins: scripts/setup_env.sh (bfcl-eval 2026.3.23, tau2-bench-verified 864350a, Python 3.12), pyproject.toml.
+# Pins: uv.lock (the testbed's dependencies, same versions as the confirmatory-run environment), bfcl-eval
+# 2026.3.23 and tau2-bench-verified 864350a (scripts/setup_env.sh), and apptainer/run-env-constraints.txt for their
+# own dependencies (litellm, mcp, ...), taken from the environment that ran stages C1-C3.
 Bootstrap: docker
 From: nvidia/cuda:12.6.3-devel-ubuntu24.04
 
 %files
     pyproject.toml /opt/testbed-src/pyproject.toml
+    uv.lock /opt/testbed-src/uv.lock
+    apptainer/run-env-constraints.txt /opt/testbed-src/run-env-constraints.txt
 
 %post
     set -eu
@@ -19,12 +23,15 @@ From: nvidia/cuda:12.6.3-devel-ubuntu24.04
     rm -rf /var/lib/apt/lists/*
     python3.12 -m venv /opt/venv
     /opt/venv/bin/pip install --no-cache-dir uv
-    # the testbed's own dependencies (dev extras for the tests); the testbed code is bind-mounted at run time
-    /opt/venv/bin/uv pip install --python /opt/venv/bin/python -r /opt/testbed-src/pyproject.toml --extra dev
+    # the testbed's own dependencies from the lockfile (dev extras for the tests); the code is bind-mounted at run time
+    (cd /opt/testbed-src && /opt/venv/bin/uv export --frozen --extra dev --no-emit-project --no-hashes \
+        -o /opt/testbed-src/requirements.lock.txt)
+    /opt/venv/bin/uv pip install --python /opt/venv/bin/python -r /opt/testbed-src/requirements.lock.txt
     /opt/venv/bin/uv pip install --python /opt/venv/bin/python --no-deps "bfcl-eval==2026.3.23"
     git clone --filter=blob:none https://github.com/amazon-agi/tau2-bench-verified /opt/tau2-bench-verified
     git -C /opt/tau2-bench-verified checkout -q 864350a8971a8f8ee9e7b8472e2edc380a806b0c
-    /opt/venv/bin/uv pip install --python /opt/venv/bin/python -e /opt/tau2-bench-verified mcp
+    /opt/venv/bin/uv pip install --python /opt/venv/bin/python -c /opt/testbed-src/run-env-constraints.txt \
+        -e /opt/tau2-bench-verified mcp
     /opt/venv/bin/python -c "import bfcl_eval, hydra; print('base ok')"
 
 %environment

@@ -1,0 +1,37 @@
+{
+ "what": "C4 cost set (H4/RQ4): 20 BFCL holdout tasks, seed 295, stratified 7/7/6, drawn without outcomes",
+ "drawn_from": "results/m3/holdout_tasks_bfcl.json",
+ "drawn_from_sha256_of_ids": "a7c6c69534b226884479240252417e8fd59f7fa346b97d1a28cb09d049ed8e64",
+ "seed": 295,
+ "method": "random.Random(295); per category in the order listed, sample k ids from the holdout's list (file order), then sort by task index",
+ "categories": {
+  "bfcl_multi_turn_base": [
+   "multi_turn_base_67",
+   "multi_turn_base_72",
+   "multi_turn_base_110",
+   "multi_turn_base_111",
+   "multi_turn_base_151",
+   "multi_turn_base_171",
+   "multi_turn_base_185"
+  ],
+  "bfcl_multi_turn_miss_func": [
+   "multi_turn_miss_func_13",
+   "multi_turn_miss_func_18",
+   "multi_turn_miss_func_54",
+   "multi_turn_miss_func_57",
+   "multi_turn_miss_func_62",
+   "multi_turn_miss_func_72",
+   "multi_turn_miss_func_178"
+  ],
+  "bfcl_multi_turn_miss_param": [
+   "multi_turn_miss_param_21",
+   "multi_turn_miss_param_77",
+   "multi_turn_miss_param_83",
+   "multi_turn_miss_param_103",
+   "multi_turn_miss_param_188",
+   "multi_turn_miss_param_194"
+  ]
+ },
+ "n": 20,
+ "sha256_of_ids": "86ed33390a241961262ebfa3e2a3197d6732b7b0a5d48d51ca663c4ddf8e8c8e"
+}

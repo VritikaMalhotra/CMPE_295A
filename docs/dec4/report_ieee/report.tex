@@ -1,0 +1,315 @@
+%% Built by build_ieee.py from ../report/*.md; edit the sources, not this file.
+%% Template: SJSU CMPE 295A LaTeX report template (IEEEtran, bare_conf.tex V1.4b by Michael Shell).
+\documentclass{IEEEtran}
+\usepackage[T1]{fontenc}
+
+\usepackage{amssymb}
+\usepackage[cmex10]{amsmath}
+\usepackage{algorithmic}
+\usepackage{array}
+\usepackage[hyphens]{url}
+\usepackage{cite}
+\ifCLASSOPTIONcompsoc
+\usepackage[caption=false,font=normalsize,labelfont=sf,textfont=sf]{subfig}
+\else
+\usepackage[caption=false,font=footnotesize]{subfig}
+\fi
+\usepackage{mdwmath}
+\usepackage{mdwtab}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Where 4-Bit Quantization Breaks Small Tool-Calling Agents, and Which Repairs Fix It}, pdfauthor={Ekant Kapgate, Vritika Malhotra, Yashashav Devalapalli Kamalraj}}
+
+\def\figref#1{Fig.~\ref{#1}}
+\def\secref#1{Section~\ref{#1}}
+\def\tabref#1{Table~\ref{#1}}
+\hyphenation{op-tical net-works semi-conduc-tor decoding}
+
+\begin{document}
+\bstctlcite{IEEEexample:BSTcontrol}
+
+\title{Where 4-Bit Quantization Breaks Small Tool-Calling Agents, and Which Repairs Fix It}
+
+\author{\IEEEauthorblockN{Ekant Kapgate, Vritika Malhotra, Yashashav Devalapalli Kamalraj} \\
+ \IEEEauthorblockA{Computer Engineering Department\\
+ San Jose State University (SJSU)\\
+ San Jose, CA, USA \\
+ Email: \{ekant.kapgate, vritika.malhotra, yashashav.devalapallikamalraj\}@sjsu.edu}
+}
+
+\maketitle
+
+\begin{abstract}
+Small open language models of 0.6 to 4 billion parameters now run as tool-calling agents on laptops and phones and reach users almost exclusively as 4-bit quantized files. Published evaluations judge these files by aggregate benchmark scores, which can stay flat while an agent fails more often at individual steps. The three families of model-side repair (grammar-constrained decoding, added bits, and quantization-aware distillation) have not, to our knowledge, been compared on agents at this scale. This project builds an open testbed that runs the multi-turn tasks of the Berkeley Function-Calling Leaderboard and $\tau^2$-bench-verified against llama.cpp's production 4-bit kernels on graphics processors and central processors. It logs and classifies every agent step and compares each 4-bit configuration with its 16-bit reference on the same tasks and seeds. It measures where 4-bit damage concentrates by step type and conversation depth and compares the three repairs with their controls. It also tests whether repairs fix underlying failures or only the score and measures each repair's cost in memory, latency, extra tokens, and energy. Development experiments with six models from three families (Qwen3, SmolLM3, and LFM2.5) in three 4-bit formats ran about 2,500 episodes per configuration on the San Jose State University College of Engineering high-performance computing cluster. They already show that damage is uneven across models and formats and that step-level failures and task success can move independently. The confirmatory tests, on 300 held-out tasks of that leaderboard with new seeds, were pre-registered on the Open Science Framework before the runs.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Agents, function calling, grammar-constrained decoding, llama.cpp, quantization, quantization-aware distillation, small language models
+\end{IEEEkeywords}
+
+\IEEEpeerreviewmaketitle
+
+\section{Introduction}\label{sec:introduction}
+Small open language models now run as tool-calling agents on laptops, phones, and desktop apps. Families such as Qwen3, SmolLM3, and LFM2.5 are released in sizes from 0.6 to 4 billion parameters, with tool calling built in and with on-device use as an explicit goal~\cite{yang2025qwen3,bakouch2025smollm3,liquid2026introducing}. At 16 bits, these models still strain the memory of the devices they target: a 4B model needs about 8 GB for its weights alone, compared with about 2.5 GB in llama.cpp's Q4\_K\_M format~\cite{taheri2026small}. In practice, they ship at about 4 bits per weight as GGUF files (the model file format of llama.cpp) and run on llama.cpp, the engine behind Ollama and LM Studio~\cite{gerganov2023llamacpp}. Quantization is therefore not an optional optimization for these agents; it is the form in which users meet them.
+
+The common view that 4-bit weights are nearly free rests on aggregate scores. The largest quantization studies find 4-bit weight-only formats within a few points of 16-bit models on knowledge and reasoning benchmarks~\cite{kurtic2025give,li2024evaluating}. Agents are different in two ways. First, an agent runs a loop in which every step is a model output that must parse into a valid call, and a wrong call changes every later step~\cite{yao2023react}. Second, agent benchmarks tolerate errors: $\tau^2$-bench ends an episode only after 10 failed tool calls, so an agent can fail more often and still finish the task. Jang et al.\ showed this masking for 9B to 35B models on $\tau^2$-bench: 4-bit weights doubled the share of calls to nonexistent tools in the most affected cell while the task score did not change significantly~\cite{jang2026flat}.
+
+For the 0.6B to 4B models that run on devices, the evidence is contradictory and coarse. One study finds tool use almost unaffected by 4-bit quantization~\cite{dong2025can}, while another reports Qwen3-0.6B falling from 62.3\% to 16.8\% on single-turn BFCL (the Berkeley Function-Calling Leaderboard) under Q4\_K\_M~\cite{taheri2026small}. Both report single-turn or aggregate scores, so neither shows where in a multi-turn conversation the damage lands.
+
+Three families of model-side repair are available, and practitioners have little evidence for choosing among them. Grammar-constrained decoding restricts the output so that every call is syntactically valid~\cite{geng2023grammar,dong2025xgrammar}. Added bits give some or all of the weights more precision, uniformly, by layer, or by step~\cite{hu2026structure,li2026dynamic}. Quantization-aware distillation (QAD) retrains the quantized model to imitate its full-precision version, and vendors such as NVIDIA and Liquid AI now ship models trained this way~\cite{xin2026qad,liquid2026qad}. Each family is evaluated with its own yardstick (syntactic validity, perplexity, or aggregate scores), and none has been compared with the others on multi-turn tool-calling benchmarks; the closest, step-level routing, was tested on ALFWorld and WebShop with modeled latency~\cite{li2026dynamic}. The published QAD results also lack the control that separates retraining under quantization from simply training longer.
+
+This project builds an open testbed that measures quantization damage step by step and compares the three repairs on the same models, tasks, and runtime. The testbed runs BFCL multi-turn~\cite{mao2024bfcl} and $\tau^2$-bench-verified~\cite{barres2026tau2,cuadron2025saber} against the production 4-bit kernels of llama.cpp's CUDA and CPU backends. It logs every agent step and classifies each failed step by type (for example, a call to an unknown tool, invalid arguments, a malformed call, or a direct answer where a call was needed). It compares every 4-bit configuration with its 16-bit (BF16) reference on the same tasks and seeds. Four research questions guide the study:
+
+\begin{itemize}
+\item \textbf{RQ1.} Where does 4-bit damage concentrate in small-agent conversations, by step type and by conversation depth?
+\item \textbf{RQ2.} How do grammar-constrained decoding (R1), added bits (R2: uniform, layer-selective, and step-selective), and QAD retraining (R3) compare, each with its control, on the same models and benchmarks?
+\item \textbf{RQ3.} Do repairs validated on aggregate scores fix the underlying failures, or only the score?
+\item \textbf{RQ4.} What does each repair cost to deploy (memory, latency, extra tokens, and energy) on llama.cpp's production 4-bit code paths, CUDA and CPU, for the same GGUF files?
+\end{itemize}
+
+The pre-registration states one hypothesis per question. H1: 4-bit formats raise per-step failures above the BF16 reference, and the excess concentrates in tool-call steps and at greater depth. H2: each repair reduces the excess failures relative to its control. H3: repairs close more of the success gap than of the failure gap. H4: R1 adds no weight memory and at most 5\% to median per-step decode latency on CUDA.
+
+The first measurements, all of them development data excluded from the pre-registered tests, already suggest that the problem is real and uneven. On a fixed WikiText-2 text, the Kullback--Leibler (KL) divergence of Q4\_0 from the BF16 reference on the CUDA backend is 1.5 to 5.4 times that of Q4\_K\_M and IQ4\_XS for every model (for example, 0.246 compared with 0.108 and 0.102 for Qwen3-0.6B). A format's damage also differs between the CUDA and CPU backends. For the three Qwen3 models, the two backends produce identical greedy outputs on 90.5\% to 96\% of 200 fixed prompts at BF16 but on only 53\% to 67\% at Q4\_0, so the backend is a factor in the study rather than a detail.
+
+The BF16 references themselves span a wide range of competence: averaged over 501 tasks and four sampled seeds, episode success ranges from 1.0\% (SmolLM3-3B) to 50.2\% (LFM2.5-2.6B). A first damage map over all eighteen 4-bit cells (development data, 501 tasks) shows step-failure amplification of up to 1.33$\times$ (SmolLM3-3B at Q4\_0, 95\% confidence interval 1.27 to 1.39) and no detectable step-level change for Qwen3-4B (all three intervals include 1). It also shows lower episode success under Q4\_0 in every model; the final report presents these results in full.
+
+The rest of this report is organized as follows. The remainder of Section I defines the scope and contributions of the study. Sections II and III present the architecture of the testbed: its software components and the cluster infrastructure on which every reported number is measured. Section VII reviews the state of the art. Sections IV to VI and VIII are part of the final report.
+\subsection{Proposed Areas of Study}
+
+The study is bounded so that every comparison is paired and every configuration can be run to completion on the SJSU College of Engineering (CoE) high-performance computing (HPC) cluster.
+
+\begin{itemize}
+\item \textbf{Models.} Six open models up to 4B parameters from three families: Qwen3-0.6B, Qwen3-1.7B, and Qwen3-4B~\cite{yang2025qwen3}; SmolLM3-3B~\cite{bakouch2025smollm3}; and LFM2.5-1.2B-Instruct (LFM2.5-1.2B below) and LFM2.5-2.6B~\cite{liquid2026introducing}. Each has a BF16 GGUF reference.
+\item \textbf{Formats.} Three 4-bit formats as the damage conditions: Q4\_0 (pure: every tensor at Q4\_0), Q4\_K\_M, and IQ4\_XS (with an importance matrix), described in the review of the state of the art below. As the added-bits repairs, Q5\_0, Q6\_K, and Q8\_0, plus a layer-selective mix; as the retraining repair, QAD-trained Q4\_0 files.
+\item \textbf{Runtime.} The llama.cpp engine at a pinned commit (d812350), on its CUDA and CPU backends from the same GGUF files, through the raw completion endpoint with one slot and prompt caching off.
+\item \textbf{Benchmarks.} BFCL multi-turn (base, missing-function, and missing-parameter categories, 100 tasks each) and the 201 $\tau^2$-bench-verified tasks whose gold actions write to the database, scored by the official checkers. Each task runs four sampled trials (temperature 0.7, top-p 0.8, top-k 20) with fixed seeds and one greedy pass per configuration, for 2,505 episodes per configuration.
+\item \textbf{Confirmatory set.} The registered tests use the 300 BFCL multi-turn tasks outside the development sample, with new seeds (seeds 5 to 8 for the sampled trials, seed 0 for the greedy pass), for 1,500 episodes per configuration; $\tau^2$-bench results are exploratory. The repairs run on three core models: Qwen3-0.6B, Qwen3-1.7B, and LFM2.5-1.2B.
+\item \textbf{Out of scope.} Batched server engines such as vLLM, models above 4B parameters, activation and key-value cache quantization, vision-language agents (an optional extension for CMPE 295B), and ARM and Apple-silicon kernels. Costs are therefore measured on the cluster's GPUs and x86 CPUs and reported relative to the baseline on the same node.
+\end{itemize}
+
+\subsection{Academic Contribution}
+
+The project makes four contributions:
+
+\begin{enumerate}
+\item \textbf{A step-level damage map (RQ1).} For each model and 4-bit format, the map gives the amplification ratio of every failure type by step type and by conversation depth, with confidence intervals from a paired cluster bootstrap over tasks. The ratio is a failure type's rate per step under the 4-bit configuration divided by its rate under the BF16 reference on the same tasks and seeds.
+\item \textbf{A controlled comparison of the three repair families (RQ2 to RQ4).} Each repair is paired with its control: a grammar versus the unconstrained baseline, layer-selective bits versus a uniform format at matched bits per weight, and QAD versus a train-longer control at full precision. Each is evaluated on failures as well as on scores and costed in memory, latency, extra tokens, and energy on both backends.
+\item \textbf{An open testbed and step-log dataset.} The project releases the code (\url{https://github.com/VritikaMalhotra/CMPE_295A}), configurations, model manifests, and every step record, so that any classifier revision or new analysis can be recomputed without rerunning a model.
+\item \textbf{A pre-registered analysis plan.} The hypotheses, primary outcome, tests, multiple-comparison correction, and exclusion rules were filed on the Open Science Framework (OSF) on November 22, 2026, after the development grid and before the confirmatory runs~\cite{nosek2018preregistration}.
+\end{enumerate}
+
+\subsection{Why It Matters}
+
+On-device agents trade memory, energy, and latency against reliability, and today that trade is made blind. App developers need to know whether a 4-bit agent fails more often and, if so, which repair fits their memory and latency budget. Vendors who ship retrained quantized models need step-level validation with the control their published evaluations lack. Runtime maintainers gain per-format damage maps, grammar overhead figures, and reproducible failing cases on llama.cpp's production kernels. Benchmark designers gain evidence of how error budgets hide damage. The results are aimed at a systems venue such as EuroMLSys, whose call covers compression, large language model (LLM) optimization, agentic systems, and benchmarking~\cite{euromlsys2026workshop}.
+
+
+\section{Project Architecture}\label{sec:architecture}
+The testbed is an experiment pipeline built around a pluggable inference core. Its job is to run thousands of agent episodes under conditions that differ in exactly one factor (the model file, the backend, or the repair), record every step, and turn the records into the pre-registered statistics. The agent itself is a single tool-calling model in a ReAct-style loop: at each step, it reads the conversation and the tool schemas and either calls tools or answers in text, and a called tool's result goes back into the conversation~\cite{yao2023react}. Everything else in the loop (the tool executors, the scripted or simulated user, and the official checkers) is part of the environment and is identical for every configuration.
+
+The architecture is presented in two views. Fig.~\ref{fig:software} shows the software architecture: 11 components, C1 to C11, grouped by layer, with their function, technology, and data flow. Fig.~\ref{fig:infrastructure} shows the infrastructure: where each part runs on the SJSU CoE HPC cluster and how jobs and data move between the login node, the GPU and CPU compute nodes, and the shared storage. Every reported number comes from a cluster node named in its run manifest; the same code also runs on a laptop with llama.cpp's CPU backend for development.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{fig/fig1_software.pdf}
+\caption{Software architecture of the testbed. Components C1 to C11 are grouped by layer; each box gives the function and the technology, arrows show data flow, and dashed boxes are external services. The pipeline ends in the outputs at the bottom. The measured inference path runs on GPU and CPU compute nodes, and the training pipeline runs on H100 or A100 nodes of the same cluster.}\label{fig:software}
+\end{figure*}
+
+The architecture combines three styles, each chosen to meet a need of a controlled measurement study:
+
+\begin{itemize}
+\item \textbf{Batch-sequential pipeline (pipe and filter).} Configurations become episodes, episodes become step logs, logs become failure labels, and labels become statistics. Each stage persists its output before the next reads it, so any stage can rerun alone: revising the failure codebook relabels frozen logs without rerunning a model.
+\item \textbf{Layered plugin architecture.} The Episode Runner (C2) depends only on the benchmark (C1), backend (C3), and repair (C7) interfaces. Implementations are registered by name, so changing one experimental factor changes one configuration field, which is what a paired comparison needs.
+\item \textbf{Client-server at the inference boundary, plus a job layer.} Each model runs in its own llama-server process that C2 calls over HTTP on the node's loopback interface. This process boundary separates the model's memory and energy from the harness's, and a server crash cannot corrupt the logs. The Experiment Config and Registry (C11) turns run specifications into array jobs for Slurm, the cluster's job scheduler, and the registry, not Slurm, decides what still needs to run.
+\end{itemize}
+
+A run proceeds as follows. C11 expands a configuration into run specifications and submits them as Slurm jobs. On a compute node, C2 starts an episode with a fixed seed, and C1 supplies the task, its tool schemas, and a tool environment. C2 renders the conversation with the model's own chat template, and the repair hook (C7) may attach a grammar or select a model copy. C3 sends the rendered prompt to llama-server on the CUDA or CPU backend and returns text, timings, and token counts, while the Cost Profiler (C9) samples power and memory. C2 parses any tool call, and the environment executes it; if the model answers in text, the next user turn comes from the task script (BFCL) or the simulated user ($\tau^2$-bench). The Step Logger (C5) appends the step record, and at the end of the episode, C1's official checker records the verdict. After a run, C5 writes Parquet tables, the Failure Classifier (C6) labels every step, and Analysis and Statistics (C10) runs the registered tests.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{fig/fig2_infrastructure.pdf}
+\caption{Infrastructure architecture on the SJSU CoE HPC cluster: the access path over the virtual private network, the login node, the Slurm partitions and node types with what each runs, and the shared group storage, with the members' laptops and the off-cluster fallback hosts used for development. Internet services are reached from the login node only.}\label{fig:infrastructure}
+\end{figure*}
+
+
+\section{System Design}\label{sec:design}
+Table~\ref{tab:components} summarizes the components, their technology, and their owners. The paragraphs that follow, grouped by layer, describe each component's purpose, its inputs and outputs, the key design choice, and how it is tested.
+
+\begin{table*}[!t]
+\caption{Components of the testbed, their function and technology, data flow and owners.}\label{tab:components}
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{>{\raggedright\arraybackslash}p{\dimexpr0.175\textwidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.222\textwidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.215\textwidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.228\textwidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.160\textwidth-2\tabcolsep\relax}}
+\hline
+\textbf{Component} & \textbf{Function} & \textbf{Technology} & \textbf{Inputs $\rightarrow$ outputs} & \textbf{Owner} \\ \hline
+C1 Benchmark Adapter & Load tasks, tools and environments; official scoring & Python; bfcl-eval, $\tau^2$-bench-verified & Benchmark repositories $\rightarrow$ tasks, environments, verdicts & Vritika \\
+C2 Episode Runner & Drive model, tool and user turns & Python 3.12 & Run specifications, tasks $\rightarrow$ steps, episodes & Ekant \\
+C3 Inference Backends & One generate call over the CUDA and CPU backends & llama-server (llama.cpp d812350), GGUF & Prompt, constraint $\rightarrow$ text, timings & Ekant \\
+C4 Simulated-User Service and Cache & Serve and cache $\tau^2$ user turns & llama-server on an A100, SQLite, SHA-256, LiteLLM & Conversation prefix $\rightarrow$ user turn & Vritika \\
+C5 Step Logger & One record per step & JSONL, Parquet (pyarrow) & Step events $\rightarrow$ step table & Ekant \\
+C6 Failure Classifier & One failure class per step & Python rules, JSON Schema & Steps $\rightarrow$ labels & Vritika \\
+C7 Repair Modules & R1 grammar, R2 added bits, R3 QAD variants & GBNF, llama-quantize, second server & Request, context $\rightarrow$ constraint or model copy & Ekant (R1); Yashashav (R2, R3) \\
+C8 QAD Training Pipeline & QAD, train-longer control, export & PyTorch, Hugging Face Transformers, Slurm & BF16 weights, data $\rightarrow$ GGUF files & Yashashav \\
+C9 Cost Profiler & Memory, latency, tokens, energy & NVML (pynvml), psutil, server timings & Markers, samples $\rightarrow$ cost table & Ekant \\
+C10 Analysis and Statistics & Registered tests, damage map, repair matrix & pandas, NumPy, SciPy, R (lme4), matplotlib & Labels, costs $\rightarrow$ figures, tables & Vritika \\
+C11 Experiment Config and Registry & Grids, run IDs, manifests, Slurm jobs & Hydra YAML, Git, sbatch & Configuration $\rightarrow$ run specifications, jobs, manifests & Yashashav \\
+\hline
+\end{tabular}
+\end{table*}
+
+\subsection{Workload: Benchmarks and the Simulated User}
+
+\textbf{C1 Benchmark Adapter.} C1 puts BFCL multi-turn~\cite{mao2024bfcl} and $\tau^2$-bench-verified~\cite{barres2026tau2,cuadron2025saber} behind one task schema: the tools as JSON Schema, the initial environment state, the user turns or user instructions, and the official checker. Its inputs are the pinned benchmark repositories; its outputs are task objects, live tool environments for the runner, and episode verdicts. The key design choice is to score with the unmodified official checkers (bfcl-eval's multi-turn state and response checker and $\tau^2$-bench's database evaluator), so a success has the same meaning as on the official leaderboards. Our numbers are nevertheless not directly comparable with leaderboard scores, because of a different simulated user, task subsets, and non-thinking mode. C1 also fixes the task set: a seeded sample of 100 tasks from each of the three BFCL categories and the 201 $\tau^2$-bench-verified tasks whose gold actions write to the database, 501 tasks in all. It is tested by evaluator agreement: our pipeline's verdicts on the BF16 reference episodes agree with the official checker on every episode for all six models, after models without a bfcl-eval handler were aligned with the runner's handling of malformed call blocks.
+
+\textbf{C4 Simulated-User Service and Cache.} $\tau^2$-bench needs a language model to play the customer. C4 serves this simulated user (gpt-oss-20b, temperature 0) from one llama-server job on an A100 for a whole batch of experiments; the job announces itself to the agent jobs through an endpoint file on shared storage. Each agent job reaches it through a local cache. The cache keys every request by a SHA-256 hash of the simulator file, sampling settings, seed, and conversation prefix, and it stores the reply in SQLite. Identical prefixes therefore receive identical user turns in every condition, and replays need no simulator. The key design choices are self-hosting (no API bill, a versioned user model) and running the service inside the cluster, because compute nodes cannot reach an outside virtual machine (VM).
+
+Testing showed the service to be the least reliable part of the system: llama-server crashes with segmentation faults under load and on specific requests. The job therefore restarts a crashed server on a new port, agent jobs reconnect and requeue the interrupted episode, and simulator outages never count as attempts against the episode. BFCL scripts its user turns and never calls C4.
+
+\subsection{Execution: Runner, Backends and Repairs}
+
+\textbf{C2 Episode Runner.} C2 drives the agent loop: generate, parse, execute, and observe. Its inputs are a run specification (model file, backend, repair, task, seed, and decoding settings) and a task from C1; its outputs are step events for C5 and an episode record. It renders the prompt with each model's own chat template (bfcl-eval's handler for Qwen3; the published templates for SmolLM3 and LFM2.5) and uses non-thinking mode where the template offers one. It allows a 40,960-token context with at most 4,096 new tokens per step and enforces BFCL's limit of 20 steps per turn. The key design choice is resumability: an episode's run ID is a hash of its specification, finished episodes are never rerun, and infrastructure failures are retried with the same seed for up to four attempts before the episode is excluded and listed. C2 is covered by unit and property tests and by a resume test on the cluster (104 of 104 episodes completed across forced walltime kills with no duplicates).
+
+\textbf{C3 Inference Backends.} C3 exposes one call, generate(messages, tools, constraint), over llama-server built for the CUDA and CPU backends from the same pinned commit. It sends the rendered prompt to the raw completion endpoint with one slot and prompt caching off. Both backends therefore receive identical prompt tokens, and no baseline request picks up the tool-call grammar that the server's chat endpoint attaches when tools are passed. Its outputs are the generated text, stop reason, time to first token, and token counts. The key design choice is the second code path: the CPU backend runs the same GGUF file with different kernels, which isolates kernel effects from format effects and is the path that users without a GPU run. It is tested by backend parity: 200 fixed prompts per Qwen3 model replayed greedily on both backends receive identical prompt tokens in every case. The outputs, however, differ on 4\% to 9.5\% of prompts at BF16 and 33\% to 47\% at Q4\_0 for these models, which is why the backend is a factor in every comparison.
+
+\textbf{C7 Repair Modules.} C7 plugs into C3 through a pre-request hook, so a repaired condition differs from its baseline only in the repair. R1, grammar-constrained decoding (owner Ekant), builds a GBNF grammar (llama.cpp's grammar format) from the task's tool schemas in the model's native call syntax: JSON blocks for Qwen3 and SmolLM3 and Pythonic call lists for LFM2.5. The ``free'' grammar used as the R1 arm admits either schema-valid calls (known tool names, required arguments, no extra keys, and correct types) or plain text; a ``forced'' calls-only grammar is a labeled ablation. The grammars are checked by property tests against llama.cpp's own grammar validator at the pinned commit: every schema-valid call is accepted, and unknown names, missing required keys, and extra keys are rejected.
+
+R2, added bits (owner Yashashav), supplies higher-precision files: uniform Q5\_0, Q6\_K, and Q8\_0 (R2a), and a layer-selective file at a matched 5.5 bits per weight whose upgraded tensors are ranked by KL divergence on held-out agent conversations (R2b). R2c is a step-selective variant that keeps a Q4\_0 and a Q8\_0 server and chooses one per step; the memory of the second copy is charged to the repair. R3 checkpoints from C8 arrive as ordinary model variants.
+
+\textbf{C8 QAD Training Pipeline.} C8 (owner Yashashav) retrains models for R3. It runs PyTorch and Hugging Face Transformers as Slurm jobs on an H100 or A100 node, checkpointing at least every 30 minutes so a job can resume after its walltime. It trains the QAD arm and the train-longer control. The QAD arm is a student that uses fake-quantized Q4\_0 weights in its forward pass and is trained on the KL divergence to the BF16 teacher~\cite{xin2026qad}. The train-longer control is the same model trained at full precision on identical data, order, and steps, then quantized. Its inputs are BF16 checkpoints and a fixed training mix with a manifest. Its outputs are GGUF files written by an exporter that emits the trained Q4\_0 codes and scales, and each file is verified by KL divergence on both backends before any agent run. The control is the key design choice: it separates quantization-aware retraining from simply training longer, the comparison that published QAD results lack. Vendor QAD checkpoints such as Liquid AI's LFM2.5 Q4\_0 files~\cite{liquid2026qad} enter the grid the same way.
+
+\subsection{Measurement: Step Records, Failure Labels and Costs}
+
+\textbf{C5 Step Logger.} C5 writes one JSON Lines (JSONL) record per agent step during a run: the prompt and token hashes, the raw output, the parsed calls, the execution results, the stop reason, and the timings. Episode records are written atomically when an episode finishes, so a crash leaves no partial step file. After a run, C5 writes typed Parquet tables for analysis and release. The key design choice is to keep everything the classifier and the statistics need. Any later analysis, including a revised codebook, a shrinking error budget, or pass\textsuperscript{$k$} (the share of tasks that succeed in all k trials), can then be recomputed from frozen logs without rerunning a model. It is checked by round-trip tests and by verifying that every finished episode in a run has exactly one step file.
+
+\textbf{C6 Failure Classifier.} C6 assigns every step one class from codebook v0, using the first matching rule. The failure classes are truncated output; a malformed call; the step limit; an unknown tool; invalid arguments against the JSON Schema; an execution error or an error returned in the tool payload; and a missing call or a direct answer where a call was needed. The non-failure classes are a valid call, a reply to the user, a correct abstention, and the end of a turn. Its inputs are step records and the task's tool schemas; its outputs are labels joined to the step table. The key design choice is to label offline rather than during the run, because some classes need the whole turn or episode and the codebook can change without rerunning models.
+
+Codebook v0 does not yet label calls that are valid but wrong (the wrong tool or a wrong argument value). They count as valid calls, and their effect shows only in the checker's verdict, which is why success and step failures are both reported. Codebook v0 is implemented with unit tests for every rule; a second-annotator study to measure agreement and produce codebook v1 is planned.
+
+\textbf{C9 Cost Profiler.} C9 measures what each configuration and repair costs to deploy (RQ4). It reads llama-server's timings for time to first token and decode speed, samples GPU power, clocks, and memory through NVML (the NVIDIA Management Library) every 200 ms, samples host memory with psutil, and counts extra tokens such as the re-prefill a step-selective switch causes. The key design choice is to run cost measurements separately from the correctness runs, on a node reserved for the job (all four GPUs and all memory of an A100 node for CUDA, an exclusive node for CPU). Measurements run as single-stream blocks with warm-up and randomized interleaving. Shared nodes and concurrent jobs would make latency and energy figures unreliable. It is tested by unit tests that run the cost-measurement driver on fake servers and by a pilot on 20 development tasks on both backends, which recorded every metric its configurations produce.
+
+\textbf{C10 Analysis and Statistics.} C10 turns labels and costs into the pre-registered results: the damage map, the repair comparison matrix, and the paper figures. It compares every 4-bit configuration with its BF16 reference on the same (task, seed) pairs and computes amplification ratios and differences in failures per 100 steps, with 95\% confidence intervals from a paired cluster bootstrap over tasks (10,000 resamples). It also runs paired permutation tests and, as a registered secondary analysis, mixed-effects models in R with lme4. Every mean is shown with $\pm$1 standard deviation over the four sampled seeds, and greedy results with Wilson intervals. It is tested with planted effects: synthetic data with known effects was analyzed by the same code, and every planted term was recovered while none was flagged on null data. This component also produced the first damage map over all six models.
+
+\subsection{Control: Configuration, Registry and Jobs}
+
+\textbf{C11 Experiment Config and Registry.} C11 (owner Yashashav) declares experiment grids as Hydra YAML files and expands each into run specifications. Episode run IDs are specification hashes (C2), and every experiment directory is likewise keyed by the hash of its specifications, so rerunning a finished run is a no-op and every result row resolves to a manifest. The manifest records the commit, model file SHA-256, llama.cpp build and backend, GPU, driver, and node. C11 groups pending runs into Slurm array jobs sized under the partition walltime. Array tasks catch the warning signal Slurm sends before the limit, requeue themselves, and resume from the registry, so a walltime kill costs at most the episode in flight. Helper scripts submit a batch's simulated user, agent arrays, reports, and a final stop job in one step and attach further experiments to a running simulator. The requeue-and-resume path is tested by the cluster resume test described for C2 (104 of 104 episodes, no duplicates).
+
+\subsection{Cluster Facts That Shaped the Design}
+
+Moving all measurement onto the CoE HPC cluster changed the architecture in concrete ways. Compute nodes have no outbound network access, so every setup step is split into a fetch phase on the login node and a build or run phase in a job. Every model file, environment, and llama.cpp build is staged in the shared group folder, which also holds all logs, step records, and cache entries. Because a job cannot reach an outside VM, the simulated user moved from a cloud VM into the cluster as an A100 job.
+
+Partitions enforce walltimes (two days on the GPU partition the runs use, six hours on the default CPU partition), which led to the requeue-and-resume design of C2 and C11 and to 30-minute checkpoints in C8. The quality-of-service policy allows at most two GPU nodes per user at a time, so the agent arrays share nodes and the simulated user takes one GPU of an A100 node.
+
+Nodes mix GPU generations (P100, A100, and H100) and driver versions, so the node, GPU, and driver are recorded in every manifest. Faulty GPUs (one A100 node is still excluded) are kept out with node exclusions and a smoke test before each batch. Finally, the group folder is shared by three members, so every job sets a group-writable file mode. Files written by a script that did not set this mode caused permission failures in shared caches during the main runs and were replaced with group-writable copies.
+
+
+\section{Evaluation Methodology}\label{sec:evaluation}
+\emph{This section is part of the final report (CMPE 295B).}
+
+\section{Results}\label{sec:results}
+\emph{This section is part of the final report (CMPE 295B).}
+
+\section{Discussion}\label{sec:discussion}
+\emph{This section is part of the final report (CMPE 295B).}
+
+\section{Related Works}\label{sec:related}
+This review covers three areas: weight quantization of small language models and the three repair families; tool-calling agents and their benchmarks; and the evaluation methodology on which the study depends. We searched the ACM Digital Library, IEEE Xplore, the ACL Anthology, arXiv, and the NeurIPS, ICML, ICLR, and MLSys proceedings, and added the technical reports, model releases, and runtime documentation through which industry ships quantized models. The repair families appear in the order R1 to R3 used throughout this report.
+
+\subsection{Quantization Formats and Measured Damage}
+
+Post-training quantization methods for language models follow two strategies. One protects the few weights that dominate the error: LLM.int8() keeps emergent outlier dimensions in 16 bits~\cite{dettmers2022llmint8}, AWQ rescales the roughly 1\% of salient channels before rounding~\cite{lin2024awq}, and SpQR stores outliers in a sparse higher-precision structure~\cite{dettmers2024spqr}. The other reduces the error of rounding everything, as GPTQ does with second-order compensation~\cite{frantar2023gptq} and QuIP\# with incoherence processing and lattice codebooks~\cite{tseng2024quip}. These methods were developed mostly on models of 7B parameters and more, and the SpQR authors note that 3- to 4-bit quantization does the most harm in the 1B to 10B range suited to edge devices~\cite{dettmers2024spqr}.
+
+The formats in which small models ship are simpler. The Q4\_0 format of llama.cpp rounds each block of 32 weights to 4 bits with one shared scale. The k-quants group blocks into 256-weight super-blocks, and the Q4\_K\_M recipe keeps selected tensors at 6 bits. I-quants such as IQ4\_XS use non-uniform levels, and an importance matrix computed on calibration text can weight the rounding error~\cite{gerganov2023llamacpp}. Model vendors now publish their own low-bit builds: Google released Gemma 3 checkpoints trained for Q4\_0~\cite{yvinec2025gemma}, Liquid AI released QAD-trained Q4\_0 files for LFM2.5~\cite{liquid2026qad}, and Apple compresses its roughly 3B-parameter on-device model to 2 bits per weight~\cite{apple2025apple}. Because the same ``4-bit'' label covers different block sizes, scale types, and mixed-precision recipes, our testbed treats the format itself as an experimental factor.
+
+Aggregate scores hide much of the damage quantization causes. Dutta et al.\ count answers that flip between correct and incorrect and find that most schemes flip up to 13.6\% of answers while accuracy stays within 2\% of the 16-bit model; they recommend reporting flips and KL divergence alongside accuracy~\cite{dutta2024accuracy}. Perplexity misses losses on knowledge-intensive tasks~\cite{jaiswal2024compressing}, and multi-step reasoning tolerates quantization less than instruction following~\cite{li2024evaluating}. Damage also grows as models shrink~\cite{li2024evaluating,dutta2024accuracy}. For agents, ACBench reports only 1\% to 3\% loss on tool use under 4-bit GPTQ and AWQ but 10\% to 15\% on real-world application tasks~\cite{dong2025can}. Li et al.\ find that the per-step KL divergence between a 4-bit and a BF16 agent is low on most steps, with a small mode of rare but consequential steps~\cite{li2026dynamic}. Together, these results argue for measuring damage per step and per failure type against a full-precision reference.
+
+\subsection{Repair by Restricting Output: Grammar-Constrained Decoding}
+
+Grammar-constrained decoding masks, at each decoding step, every token that would violate a formal grammar, so the output is valid by construction. Willard and Louf compiled grammars into a finite-state index over the vocabulary, the basis of Outlines~\cite{willard2023efficient}. Geng et al.\ showed that input-dependent grammars let a model solve structured tasks without fine-tuning~\cite{geng2023grammar}, and XGrammar prechecks context-independent tokens to make masking nearly free in co-designed serving engines~\cite{dong2025xgrammar}. The llama.cpp engine exposes the same mechanism through GBNF grammars and converts JSON schemas to grammars in its server~\cite{gerganov2023llamacpp}, and commercial APIs now guarantee schema adherence for function calls~\cite{openai2024introducing}.
+
+The repair is cheap in the best engines but not free everywhere. In XGrammar's evaluation, llama.cpp's grammar engine was among the baselines slowed by preprocessing and per-token processing~\cite{dong2025xgrammar}, and JSONSchemaBench found that six frameworks differ in efficiency, schema coverage, and output quality on 10,000 real schemas~\cite{geng2025jsonschemabench}. Constraints also change what the model says: greedy masking distorts the model's distribution~\cite{park2024grammar}, and strict formats degrade reasoning~\cite{tam2024let}.
+
+What a grammar fixes is narrow and exact. A grammar that lists the available tools makes a call to a nonexistent tool impossible, removing by construction the failure Jang et al.\ found amplified~\cite{jang2026flat}, and it guarantees well-typed arguments. It cannot choose the right tool among valid ones, supply the right value, decide when to stop, or follow a policy. It may also turn a recoverable ``tool not found'' error into a silent valid-but-wrong call, the kind SABER identifies as decisive at state-changing steps~\cite{cuadron2025saber}. Whether grammars remove damage or only relabel it is the question of RQ3. TSCG works on the input side instead, compiling JSON tool schemas into compact text and lifting small models' tool-use accuracy~\cite{sakizli2026tscg}. Neither TSCG nor any grammar engine has been evaluated on quantized agents.
+
+\subsection{Repair by Added Bits}
+
+The oldest repair gives the sensitive parts of a model more bits. HAWQ assigns per-layer precision from Hessian information~\cite{dong2019hawq}, SqueezeLLM keeps sensitive weights in a sparse full-precision matrix~\cite{kim2024squeezellm}, and llama.cpp's Q4\_K\_M recipe and importance matrix are the deployed, heuristic form of the same idea~\cite{gerganov2023llamacpp}. Hu and Ramachandran recently tested the premise causally on nine models from 0.5B to 8B parameters. Spending the same extra bits uniformly recovered 21 to 52 points more of the 4-bit accuracy loss than restoring the best layers to 8 bits, even with oracle layer choice~\cite{hu2026structure}. Their damage measure, however, was continuation scoring on knowledge and reasoning tasks, with no generation or agent tasks.
+
+A second line of work varies precision over time: Any-Precision LLM overlays several precisions in one model's memory~\cite{park2024any}, and MoBiQuant routes each token to a precision~\cite{wang2026mobiquant}. Dynamic Mixed-Precision Routing sends each step of an agent episode to a BF16 or a 4-bit copy of Qwen3, recovering most of the 4-bit loss on ALFWorld and WebShop with 40\% of steps at full precision~\cite{li2026dynamic}. That study keeps both copies in memory and reports modeled latency only. Whether step-selective bits beat uniform or layer-selective bits at matched bits per weight, on tool-calling benchmarks and with measured cost, is untested.
+
+\subsection{Repair by Retraining}
+
+Quantization-aware training (QAT) lets the weights adapt to the quantization grid. LLM-QAT distills from the full-precision model's own generations~\cite{liu2024llmqat}, BitDistiller and EfficientQAT push the approach to 2 and 3 bits~\cite{du2024bitdistiller,chen2025efficientqat}, and QLoRA trains low-rank adapters over a frozen 4-bit base~\cite{dettmers2023qlora}. Quantization-aware distillation has since become an industrial technique. NVIDIA trains NVFP4 students on the KL divergence to their BF16 teacher and shows that plain QAT damages models post-trained with reinforcement learning while QAD recovers them~\cite{xin2026qad}. Google reports a 54\% smaller perplexity drop at Q4\_0 from QAT of Gemma 3~\cite{yvinec2025gemma}, and Liquid AI's QAD closes 48.4\% to 73.4\% of the BF16-to-Q4\_0 gap for four LFM2.5 models~\cite{liquid2026qad}. Multiverse Computing distills a compressed MXFP4 student from its uncompressed original~\cite{ryskulov2026healing}.
+
+Three gaps matter for agents. First, every evaluation reports aggregate scores, and the only agent result uses the $\tau^2$-bench pass rate, which can stay flat while failures grow~\cite{ryskulov2026healing,jang2026flat}. Second, none includes a control that trains a full-precision model for the same steps and then quantizes it, although NVIDIA describes QAT as effectively an additional post-training stage~\cite{xin2026qad} and the compute-optimal split between full-precision training and QAT shifts with the budget~\cite{dremov2026compute}. Third, training costs for small models are not reported in usable terms.
+
+\subsection{Agent Benchmarks and Evaluation Methodology}
+
+Tool use turned language models into agents: Toolformer learned when to call an API~\cite{schick2023toolformer}, Gorilla and ToolLLM scaled API calling~\cite{patil2024gorilla,qin2024toolllm}, and ReAct established the reason--act--observe loop that agents still run~\cite{yao2023react}. Running this loop on the user's device is now a design goal~\cite{erdogan2024tinyagent,paramanayakam2025less}. Tool-use benchmarks have moved from single calls to stateful conversations. BFCL scores individual calls by abstract-syntax-tree (AST) matching~\cite{patil2025berkeley}. Its multi-turn set (BFCL V3) checks the environment state and the response after every turn, returns execution errors to the model, and cuts off a turn after 20 steps~\cite{mao2024bfcl}. $\tau$-bench added an LLM-simulated user, a domain policy, and the pass\textsuperscript{$k$} metric~\cite{yao2025taubench}. $\tau^2$-bench added a telecom domain in which the simulated user also acts on the shared state~\cite{barres2026tau2}, and Amazon's audit released $\tau^2$-bench-verified, which corrects tasks whose expected actions contradicted the policy or the database~\cite{cuadron2025saber,amazon2025tau2}. Table~\ref{tab:benchmarks} compares the benchmarks we considered.
+
+\begin{table*}[!t]
+\caption{Agent benchmarks compared on the properties that matter for measuring quantization damage.}\label{tab:benchmarks}
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{>{\raggedright\arraybackslash}p{\dimexpr0.184\textwidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.154\textwidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.137\textwidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.195\textwidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.205\textwidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.124\textwidth-2\tabcolsep\relax}}
+\hline
+\textbf{Benchmark} & \textbf{Multi-turn} & \textbf{Simulated user} & \textbf{Main metric} & \textbf{Error tolerance} & \textbf{Used here} \\ \hline
+BFCL single-turn & No & No & AST or execution match & None; one call scored & No \\
+BFCL V3 multi-turn & Yes & No (scripted turns) & State and response checks per turn & Errors returned; 20-step cap per turn & Yes \\
+$\tau$-bench & Yes & Yes (LLM) & Final database state; pass\textsuperscript{$k$} & Errors returned; step cap & No \\
+$\tau^2$-bench & Yes & Yes (LLM, can act) & Final state and assertions; pass\textsuperscript{$k$} & Ends after 10 failed calls & Through verified \\
+$\tau^2$-bench-verified & Yes & Yes (LLM, can act) & As $\tau^2$-bench, corrected tasks & As $\tau^2$-bench & Yes \\
+ToolBench & Multi-step, one query & No & LLM-judged pass and win rate & Not applicable & No \\
+AgentBench~\cite{liu2024agentbench} & Yes (environment turns) & No & Per-environment score & Varies & No \\
+\hline
+\end{tabular}
+\end{table*}
+\begin{table*}[!t]
+\caption{Prior work on the three repair families compared with this project's setting.}\label{tab:repairs}
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{>{\raggedright\arraybackslash}p{\dimexpr0.097\textwidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.217\textwidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.204\textwidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.192\textwidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.290\textwidth-2\tabcolsep\relax}}
+\hline
+\textbf{Repair family} & \textbf{Representative work} & \textbf{Evaluated on} & \textbf{Models and runtime} & \textbf{Gap this project addresses} \\ \hline
+R1 Restrict output & Outlines, XGrammar, llama.cpp GBNF, TSCG & Syntactic validity, throughput, tool-call accuracy & Unquantized models; server engines & Effect on quantized agents; removes failures or only relabels them; per-token cost on llama.cpp CUDA and CPU \\
+R2 Add bits & Q4\_K\_M, SpQR, SqueezeLLM; layer-selective vs uniform; step routing & Perplexity, continuation scoring; ALFWorld and WebShop success & 0.5B to 8B; vLLM or custom kernels; two copies in memory & Step vs layer vs uniform bits at matched bits per weight on tool-calling tasks, with measured memory and latency \\
+R3 Retrain & LLM-QAT, EfficientQAT; QAD from NVIDIA, Google, Liquid AI, Multiverse & Aggregate scores; $\tau^2$-bench pass rate & 1B and above; NVFP4, MXFP4, GGUF Q4\_0 & Train-longer control; failures by type; training cost for small models \\
+This project & All three on the same models and tasks & Per-step failures by type and depth; success; cost & Six models, 0.6B to 4B; llama.cpp CUDA and CPU & -- \\
+\hline
+\end{tabular}
+\end{table*}
+
+The error-tolerance column is where quantization damage hides. In Jang et al.'s study, no change in final $\tau^2$-bench score survived multiple-comparison correction, yet 4-bit weights amplified failures the models already made at full precision. Shrinking the error budget from 10 failures to 2 re-exposed a 17-point gap in the affected cell~\cite{jang2026flat}. Failure taxonomies show why a single score is not enough: MAST annotated multi-agent traces with 14 failure modes~\cite{cemri2025why}, Xu et al.\ separate tool-selection from tool-usage hallucinations~\cite{xu2025reducing}, and SABER finds that deviations at state-changing steps decide task success while read-only deviations barely matter~\cite{cuadron2025saber}.
+
+Agent benchmarks are also small and noisy, and the methodology has to account for both. Miller recommends clustered standard errors, paired per-item comparisons, and power analysis for model evaluations~\cite{miller2024adding}; Dror et al.\ give a protocol for choosing significance tests in natural language processing~\cite{dror2018hitchhikers}; and equivalence tests support ``no change'' claims~\cite{lakens2017equivalence}. Many contrasts require correction, by Holm's procedure for confirmatory families~\cite{holm1979simple} or false-discovery-rate control for screening~\cite{benjamini1995controlling}. Inference is not reliably deterministic either, because kernels are not batch-invariant~\cite{he2025defeating}, so trials must be repeated and runtime settings pinned. Pre-registration guards against choosing the analysis after seeing the data~\cite{nosek2018preregistration} and has been adopted in machine learning~\cite{bertinetto2021neurips,pineau2021improving}.
+
+\subsection{Summary and Research Gap}
+
+Table~\ref{tab:repairs} compares the three repair families with our setting. Each has been judged by a different yardstick, none on multi-turn agents at 0.6B to 4B parameters, and none with deployment cost measured on the runtime these models ship on.
+
+
+The only process-level study of quantized agents shows that aggregate scores miss the damage, but it covers 9B to 35B models on server GPUs and tests one prompt-based repair~\cite{jang2026flat}. The single-turn and aggregate studies disagree on how large the damage is for small models~\cite{dong2025can,paramanayakam2025less,taheri2026small}. To our knowledge, no published work compares output restriction, added bits, and retraining on the same small models and multi-turn benchmarks, tests whether a repair removes failures or only restores the score, or reports each repair's cost on llama.cpp. This project addresses that gap.
+
+
+\section{Conclusions}\label{sec:conclusions}
+\emph{This section is part of the final report (CMPE 295B).}
+
+\section*{Acknowledgment}
+The authors are deeply indebted to Dr.~Bertin Cordova-Diba for his guidance on this project.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\begin{IEEEbiographynophoto}{Ekant Kapgate}
+is a graduate student in the M.S. Software Engineering program at San Jose State University, San Jose, CA, USA (expected May 2027). In this project, Kapgate owns components C2, C3, C5, C7 (R1) and C9 of the testbed (Table~\ref{tab:components}).
+\end{IEEEbiographynophoto}
+
+\begin{IEEEbiographynophoto}{Vritika Malhotra}
+is a graduate student in the M.S. Software Engineering program at San Jose State University, San Jose, CA, USA (expected May 2027). In this project, Malhotra owns components C1, C4, C6 and C10 of the testbed (Table~\ref{tab:components}).
+\end{IEEEbiographynophoto}
+
+\begin{IEEEbiographynophoto}{Yashashav Devalapalli Kamalraj}
+is a graduate student in the M.S. Software Engineering program at San Jose State University, San Jose, CA, USA (expected May 2027). In this project, Devalapalli Kamalraj owns components C7 (R2, R3), C8 and C11 of the testbed (Table~\ref{tab:components}).
+\end{IEEEbiographynophoto}
+
+
+\end{document}

@@ -1,0 +1,9 @@
+.git
+.venv
+**/__pycache__
+presentation/
+workbook/
+docs/dec4/*.pdf
+docs/dec4/*.docx
+docs/figs/
+*.sif
