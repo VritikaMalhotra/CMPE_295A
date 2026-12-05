@@ -29,7 +29,7 @@ Use one file per meeting, `YYYY-MM-DD-advisor.md` or `YYYY-MM-DD-team.md`. The c
 | 2026-11-23 | [Team meeting](2026-11-23-team.md) | Holdout scheduling and analysis, cost study preparation |
 | 2026-11-27 | Advisor meeting with Professor Bertin rescheduled | Thanksgiving weekend. The meeting moved to December 4. |
 | 2026-11-30 | [Team meeting](2026-11-30-team.md) | Report revisions, prototype recording and December 4 review |
-| 2026-12-04 | [Agenda for the meeting with Professor Bertin](2026-12-04-advisor.md), scheduled | Google Meet, 1:00–2:00 PM Pacific. Prototype, holdout results and Canvas items. |
+| 2026-12-04 | [Advisor meeting with Professor Bertin](2026-12-04-advisor.md) | CMPE 295A closeout, repair failure traces, Slide 6 revisions and CMPE 295B model options |
 
 ## Note Format
 
