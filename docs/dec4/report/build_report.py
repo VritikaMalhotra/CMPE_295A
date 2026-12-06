@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """Fill the Ch. 1-2 report template (docs/dec4/CMPE295A_Report_Ch1-2_outline_2026-11-09.docx) with the draft text.
 
-Sources, all in this folder: front.md (abstract, glossary), ch1.md, ch2.md, the two architecture figures, and the
-APA reference list in workbook_md/references.md (keys cited as [@key]). Output: the filled .docx. The template's
+Sources, all in this folder: front.md (abstract, glossary), ch1.md, ch2.md, appendix.md (Appendix A), the two
+architecture figures, and the
+APA reference list in references.md (keys cited as [@key]). Output: the filled .docx. The template's
 styles are kept: IndentedParagraph body, Heading2/3, Bullet, tablecaption and FigureCaption (both auto-numbered),
-ReferenceEntry. Fields (table of contents, lists of figures and tables) are updated when the file is opened in Word.
+ReferenceEntry. Fields (table of contents, lists of figures and tables) are updated by export_pdf.sh, which also
+writes the PDF; Word updates them when the .docx is opened.
 
     python3 build_report.py --template ../CMPE295A_Report_Ch1-2_outline_2026-11-09.docx \
-        --refs ../../../../workbook_md/references.md --out ../CMPE295A_Report_Ch1-2_draft_2026-11-19.docx
+        --out ../CMPE295A_Report_Ch1-2_v2_2026-11-30.docx
+    ./export_pdf.sh ../CMPE295A_Report_Ch1-2_v2_2026-11-30.docx ../CMPE295A_Report_Ch1-2_v2_2026-11-30.pdf
 """
 from __future__ import annotations
 
@@ -27,6 +30,12 @@ TEXT_W = 8640                      # DXA: 12240 page - 2160 left - 1440 right
 CITED: dict[str, None] = {}        # keys in order of first citation
 REFS: dict = {}
 SUFFIX: dict[str, str] = {}        # key -> year with a/b suffix
+TITLE = "Where 4-Bit Quantization Breaks Small Tool-Calling Agents, and Which Repairs Fix It"
+AUTHORS = "Yashashav Devalapalli Kamalraj, Ekant Kapgate, Vritika Malhotra"
+FRONT_FILL = {                     # template placeholders on the title and copyright pages
+    "[Your graduation month/year]": "May 2027",
+    "[your graduation year]": "2027",
+}
 
 
 # ---------- inline text -> runs ----------
@@ -176,35 +185,59 @@ def ref_entry(entry: str) -> str:
             + runs(entry.replace("  ", " ")) + "</w:p>")
 
 
+def add_initials(keys: list[str]) -> None:
+    """APA 7 section 8.20: when first authors share a surname but not their initials, every in-text
+    citation of those works carries the first author's initials (e.g. "P. Dong et al.")."""
+    first = {}
+    for k in keys:
+        m = re.match(r"([^,]+), ((?:[A-Z]\.)(?:[ -][A-Z]\.)*)", REFS[k]["entry"])
+        if m:
+            first[k] = (m.group(1), m.group(2))
+    initials: dict = {}
+    for sur, ini in first.values():
+        initials.setdefault(sur, set()).add(ini)
+    for k, (sur, ini) in first.items():
+        if len(initials[sur]) > 1 and REFS[k]["cite"].startswith(sur):
+            REFS[k]["cite"] = f"{ini} {REFS[k]['cite']}"
+
+
+def _title_key(entry: str) -> str:
+    """APA 7 section 9.47: same author and same year are ordered by title, ignoring a leading A, An or The."""
+    title = re.sub(r"^.*?\)\.\s*", "", entry, count=1).lower()
+    return re.sub(r"^(a|an|the)\s+", "", title)
+
+
 def assign_suffixes(keys: list[str]) -> None:
     groups: dict = {}
     for k in keys:
         groups.setdefault((REFS[k]["cite"], REFS[k]["year"]), []).append(k)
     for (_, year), ks in groups.items():
         if len(ks) > 1:
-            for n, k in enumerate(sorted(ks, key=lambda k: REFS[k]["entry"])):
+            for n, k in enumerate(sorted(ks, key=lambda k: _title_key(REFS[k]["entry"]))):
                 SUFFIX[k] = f"{year}{'abcdefgh'[n]}"
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--template", required=True)
-    ap.add_argument("--refs", required=True)
+    ap.add_argument("--refs", default=os.path.join(HERE, "references.md"))
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     REFS.update(refmod.load(a.refs))
     for v in REFS.values():
         if v["cite"].endswith(".") and not v["cite"].endswith("et al."):
             v["cite"] = v["cite"][:-1]
-    texts = {n: open(os.path.join(HERE, n)).read() for n in ("front.md", "ch1.md", "ch2.md")}
+    texts = {n: open(os.path.join(HERE, n)).read() for n in ("front.md", "ch1.md", "ch2.md", "appendix.md")}
     allkeys = list(dict.fromkeys(k.strip().lstrip("@") for t in texts.values()
                                  for m in re.finditer(r"\[(@[^\]]+)\]", t) for k in m.group(1).split(";")))
+    add_initials(allkeys)
     assign_suffixes(allkeys)
 
     front = texts["front.md"]
     abstract = front.split("# Abstract", 1)[1].split("# Glossary", 1)[0].strip()
     glossary = [ln for ln in front.split("# Glossary", 1)[1].splitlines() if ln.strip()]
     ch1, ch2 = convert(texts["ch1.md"]), convert(texts["ch2.md"])
+    app = convert(texts["appendix.md"])
 
     tmp = tempfile.mkdtemp()
     with zipfile.ZipFile(a.template) as z:
@@ -227,14 +260,16 @@ def main() -> None:
     i_glo = find(lambda p: style(p) == "GlossaryHeading")
     i_ref = find(lambda p: style(p) == "RefHeading")
     i_app = find(lambda p: style(p) == "AppendixHeading")
+    i_appA = find(lambda p: "Description of Implementation Repository" in text(p), i_app)
 
     refs_xml = "".join(ref_entry(REFS[k]["entry"].replace(f"({REFS[k]['year']}", f"({SUFFIX.get(k, REFS[k]['year'])}", 1))
-                       for k in sorted(CITED, key=lambda k: REFS[k]["entry"].lower()))
+                       for k in sorted(CITED, key=lambda k: REFS[k]["entry"].replace(f"({REFS[k]['year']}", f"({SUFFIX.get(k, REFS[k]['year'])}", 1).lower()))
     gl_xml = "".join(para("IndentedParagraph", ln) for ln in glossary)
     abs_xml = para("IndentedParagraph", abstract)
 
     # splice from the end so earlier offsets stay valid
     edits = [  # (first index replaced, last index replaced, new xml); keep the headings themselves
+        (i_appA + 1, i_appA, app),     # insert after the Appendix A heading (first > last: insert only)
         (i_ref + 1, i_app - 1, refs_xml),
         (i_glo + 1, i_ref - 1, gl_xml),
         (i_h1b + 1, i_glo - 1, ch2),
@@ -244,6 +279,10 @@ def main() -> None:
     for first, last, new in edits:
         s, e = (spans[first][0], spans[last][1]) if first <= last else (spans[first][0], spans[first][0])
         x = x[:s] + new + x[e:]
+    for old, new in FRONT_FILL.items():
+        if old not in x:
+            raise ValueError(f"template placeholder not found: {old}")
+        x = x.replace(old, escape(new))
     if "xmlns:wp=" not in x[:3000]:
         x = x.replace("<w:document ", '<w:document xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" ', 1)
     if "xmlns:r=" not in x[:3000]:
@@ -259,6 +298,12 @@ def main() -> None:
         rels = rels.replace("</Relationships>", f'<Relationship Id="{rid}" Type="http://schemas.openxmlformats.org/'
                             f'officeDocument/2006/relationships/image" Target="media/{name}"/></Relationships>')
     open(rp, "w", encoding="utf-8").write(rels)
+    cp = os.path.join(tmp, "docProps", "core.xml")
+    if os.path.exists(cp):  # the SJSU template ships someone else's title and author
+        core = open(cp, encoding="utf-8").read()
+        for tag, val in (("dc:title", TITLE), ("dc:creator", AUTHORS), ("cp:lastModifiedBy", AUTHORS)):
+            core = re.sub(rf"<{tag}>.*?</{tag}>|<{tag}/>", f"<{tag}>{escape(val)}</{tag}>", core, flags=re.S)
+        open(cp, "w", encoding="utf-8").write(core)
     ct = os.path.join(tmp, "[Content_Types].xml")
     c = open(ct, encoding="utf-8").read()
     if 'Extension="png"' not in c:

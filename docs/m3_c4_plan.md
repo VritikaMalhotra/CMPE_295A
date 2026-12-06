@@ -132,6 +132,105 @@ assumed 4× with a measurement before the scope is filed.
 4. **Analysis** (`analysis/rq4_tests.py` and tests): medians, stratified bootstrap CIs, TOST, Holm, memory ratios,
    Pareto frontiers against the RQ2 holdout effects.
 
+**Status 2026-11-30** (Yashashav, covering for Ekant; branch `dec4-yashashav`, PR #12, for Ekant's review):
+
+1. **Driver:**
+   - `testbed/cost_run.py`, plus `slurm/c4.sbatch.tmpl` (`--exclusive`, `--mem=0`, walltime requeue).
+   - The experiment files `configs/experiment/c4_{cuda,cpu}_*.yaml` are written by `scripts/make_c4_configs.py` from
+     the registered C1–C3 files: same model files, server settings and greedy decoding.
+   - **Scope:** CUDA 51 configurations (6 files), CPU option C 21 (3 files).
+   - **Blocks:** one block is one configuration over all 20 tasks. `RunSpec.config_key` also hashes the benchmark,
+     so blocks use their own key.
+   - **Guards:**
+     - Confirmatory files stop before any server starts until `c4.registered` holds the OSF filing date.
+     - They run only on the cost set, with its SHA-256 checked.
+2. **Profiler** (`testbed/profiler.py`):
+   - `ServerMeter`: GPU memory per server process (NVML; R2c's two servers summed), and peak RSS (`VmHWM`) read
+     before the servers stop.
+   - `idle_power`: the 30 s window.
+3. **R1:** option (a), as `r1_extra_tokens_proxy` in `analysis/rq4_tests.py`, labelled a proxy. Decision 3 (§8) is
+   still open.
+4. **Analysis:** drafted (see `docs/m3_tracking.md`).
+5. **Tests:** `tests/test_cost_run.py` runs driver → tables → `rq4_tests.analyse` on fake servers, and checks that
+   all 5 claims are tested.
+
+**Exclusive nodes (§3.5): not available on the CoE cluster.** Found 2026-11-30 (`scontrol show partition`):
+- **Oversubscription:** every partition has `OverSubscribe=FORCE:4`.
+- **CPU cap:** `gpuqs/gpuqm/gpuql` cap a job at 56 CPUs, and an A100 node has 64, so `sbatch --exclusive` on an A100
+  node is refused ("Requested node configuration is not available").
+- **CUDA instead:** the job takes all 4 GPUs of the node (`--gres=gpu:a100:4`), so no other GPU job fits. It also
+  takes 56 CPUs and all memory, and uses one GPU, as planned.
+- **CPU:** still asks for `--exclusive` on `cpuqs`.
+- **Every block records any other job on its node** at its start and end (`node_jobs_*`), so the analysis can flag or
+  drop shared blocks.
+- **To file:** this goes in the OSF update as a deviation from "exclusively allocated node".
+
+**Compute choice (2026-11-30).**
+- **CUDA:** A100, as the registration names (`docs/preregistration_osf.md`, "CUDA (A100)"). `gpuqs` also has three
+  1-GPU H100 nodes (g16, g18, g19), but moving C4 there would be a further deviation.
+- **Partitions not used:** `condo` (the login banner's "Faculty queue") and `nsfq` (NSF-grant nodes run by the SJSU
+  HPC NSF committee). Slurm accepts our jobs there, but they are not ours without permission.
+- **CPU:** every `cpuqs` node is the same (c1–c20, 2 × 14 cores, hyperthreading), so the CPU arm runs on a whole
+  c-node with **28 threads fixed**. The CPU smoke and pilot showed greedy output depends on the thread count: R1
+  `multi_turn_base_88` took 4 steps on 8 threads and 12 on 28. The job stops on a node with fewer cores, and the
+  manifest records the CPU model.
+
+**CPU timing from the pilot and the split (2026-11-30, final).**
+- **Pilot:** CPU job 177044 on c11 (28 threads) and CUDA job 177056 on cs001 both finished: 40 episodes each, every
+  metric recorded (coverage 1.0), no other job on either node (`results/m3/c4_pilot_summary.json`). A CPU block takes
+  about 57 minutes for 20 episodes; its warm-up about 30 s.
+- **Measured speed:** on a whole c-node (28 threads), prompt processing ran 3.1× and decoding 3.8× the speed of the
+  4-thread C2 runs. Time-weighted, 3.12× (C2's median rates applied to the pilot's 151 Q4_0 steps, against their
+  measured time). Prompt processing is 93% of CPU time. The earlier 3.3× / 4.0× came from the first 8 episodes.
+- **Option C estimate:** `scripts/estimate_c4_cpu.py` → `results/m3/c4_cpu_estimate.json`. It reads only Q4_0 from
+  the pilot.
+  - **Cost model:** CPU time is 93% prompt processing, so cost follows prompt tokens. From C2, 4-thread seconds per
+    prompt token for BF16 and Q4_0. Each configuration's prompt tokens per episode come from its own C1/C3 CUDA
+    holdout runs. Divide by 3.12, multiply by 200 episodes per configuration, and add 35 s per block.
+  - **R2c:** each step's prompt is processed twice, once by the routing probe and once by the copy that answers
+    (35–56% of steps go to Q8_0). So R2c costs more than BF16: about 1.3× BF16 per episode on Qwen3, and
+    1.4–1.5× on LFM2.5-1.2B.
+  - **Missing measurements:** Q8_0 has no CPU measurement, so it is costed as BF16 (high) or Q4_0 (low).
+    LFM2.5-1.2B has no CPU run, so its per-token cost is interpolated by size between the two Qwen3 models.
+  - **Result:** about **362–382 node-hours**. At the high end: Qwen3-0.6B 71, LFM2.5-1.2B 144, Qwen3-1.7B 167.
+- **Account limit:** `cpuqs` QoS `cpu200` allows 200 CPUs per user, so 3 whole c-nodes (168 CPUs) at a time.
+  - Any other `cpuqs` job on this account using more than 32 CPUs during the run leaves room for only 2 C4 nodes,
+    which pushes the wall time to about 8 days or more. The slot monitor uses 2.
+  - The partition's time limit is 5 days 1 hour. LFM2.5-1.2B (about 136–144 h) needs one requeue, which reruns the
+    cut block.
+- **Split (user decision 2026-11-30):** Qwen3-1.7B runs as two jobs, repetitions 1–5 and 6–10
+  (`c4.rep_groups`), on identical c-nodes with 28 threads fixed. Each repetition still runs all 7 configurations
+  interleaved on one node; each block records the node and CPU model.
+- **Submission order:** 1.7B (1–5), 1.7B (6–10), LFM2.5-1.2B, then Qwen3-0.6B, which starts when a node frees.
+- **Expected wall time:** about 147–154 h (6.1–6.4 days) once nodes are free, against 157–167 h unsplit.
+  - **Critical path:** one 1.7B half followed by Qwen3-0.6B.
+  - **LFM2.5-1.2B** is within about 7% of the critical path. Its estimate is interpolated, so it could become the
+    critical path.
+- **Against §5:** option C was estimated at about 3 days on 3 nodes. Measured, it is about 6 days, so §5's rule
+  applies: the plan is revisited before filing. It still fits the Dec 10–20 CPU window in §7 if the three nodes
+  start by about Dec 13. **Decision:** Ekant and the advisor (Dec 4).
+- **To file:** a deviation from "one job per model and backend" (§3.4).
+
+**Resident memory, from the CUDA smoke run (job 177023):**
+- **What NVML counts:** per-process GPU memory is the whole server: weights, the KV cache at context 40,960, and
+  compute buffers.
+- **Qwen3-0.6B Q4_0:** 5.6 GB resident against a 0.43 GB file.
+- **Consequence:** a resident Q8_0/Q4_0 ratio will be far below the predicted 1.9×, which is a statement about weights.
+- **Proposed:** test the predictions on file bytes; report resident memory in absolute terms and as the difference
+  from Q4_0 (the KV cache and buffers are the same within a model).
+- **Decision:** for Ekant and the advisor, with the claims.
+
+**Pilot:** `configs/experiment/c4_pilot_qwen3_0p6b.yaml`.
+- **Tasks:** 20 *development* tasks in `results/m3/c4_pilot_tasks_dev.json`, drawn by
+  `scripts/draw_c4_cost_set.py --pilot` (seed 295, 7/7/6, none in the holdout), not the cost set. Nothing
+  confirmatory is measured before the filing.
+- **Summary** (`c4.collect=true`): episode wall time per backend, the CPU/CUDA speedup and metric coverage. No
+  repair-vs-Q4_0 ratio.
+- **Disclosure:** ad hoc timing checks during the pilot printed per-configuration prompt and decode rates and
+  episode wall times for R1 and Q4_0, on the development tasks. The rates were within 1% of each other on both
+  backends, and the mean episode wall times within 6%. No cost-set data exist. The note is here because two choices are
+  still open: whether claim 1 is two-sided or one-sided, and the ratio statistic. The ±5% margin is registered.
+
 ## 7. Timeline (after the Dec 3–4 deadlines)
 
 | When | What |
@@ -140,7 +239,7 @@ assumed 4× with a measurement before the scope is filed.
 | Dec 8 | Pilot: 1 repetition of Qwen3-0.6B Q4_0 and R1 on CUDA, and on an exclusive CPU node (measures the CPU speedup and checks every metric) |
 | Dec 9 | Confirm option C against the pilot speed and fix the RQ4 claim list; commit this plan; file the OSF update (claims, plus any deviation) |
 | Dec 10–11 | CUDA runs (about 13 h on 2 nodes) |
-| Dec 10–20 | CPU runs (option C: about 3 days on 3 nodes) |
+| Dec 10–20 | CPU runs (option C: about 3 days on 3 nodes; measured about 6 days, see the §6 status) |
 | After the runs | `analysis/rq4_tests.py` on the C4 data, then the H4 results doc |
 
 ## 8. Decisions needed

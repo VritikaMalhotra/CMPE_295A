@@ -1,0 +1,216 @@
+/* ==========================================================================
+   Shared Material 3 tokens and components for Fig. 1 and Fig. 2.
+
+   Palette: M3 tonal palettes (HCT) generated with
+   @material/material-color-utilities 0.4.0.
+     primary    seed #0055A2 (hue 260.7), chroma 48   measured inference
+     secondary  hue 165, chroma 20                    simulated user (tau^2)
+     tertiary   hue 68,  chroma 36                    training
+     neutral    hue 260.7, chroma 4 / variant chroma 8
+   Role fills sit on different tones so they also separate in grayscale
+   (Rec. 601 luma): white cards 255, testbed neutral tone 96 = 244,
+   inference primary tone 90 = 226, simulated user secondary tone 85 = 208,
+   training tertiary tone 78 = 192. Role ink is tone 30, role outlines tone 60.
+   WCAG 2.1 contrast of every text colour on every fill it sits on is >= 5.2:1.
+   Lowest pairs in use: #43474e and #673d00 on #f4b56d = 5.19 / 5.20:1;
+   #43474e on #bbdcc8 = 6.30:1; #004788 on #d5e3ff = 7.21:1; titles #1a1c1e
+   >= 9.5:1 on every fill; badge #f1f0f4 on #2f3033 = 11.6:1.
+
+   Geometry is authored in CSS px (1 px = 1/96 in = 0.75 pt): radii 8 / 12 px,
+   1 px outlines, 4/8 px spacing grid. Type sizes are in pt.
+   ========================================================================== */
+
+/* Roboto 5.3.0 (@fontsource/roboto, SIL OFL 1.1). One family, three subsets
+   per weight, each with its own unicode-range so tau and <= never fall back. */
+@font-face { font-family: "Roboto Fig"; font-weight: 400; font-style: normal; font-display: block;
+  src: url(fonts/roboto-latin-400-normal.woff2) format("woff2");
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: "Roboto Fig"; font-weight: 400; font-style: normal; font-display: block;
+  src: url(fonts/roboto-greek-400-normal.woff2) format("woff2");
+  unicode-range: U+0370-0377,U+037A-037F,U+0384-038A,U+038C,U+038E-03A1,U+03A3-03FF; }
+@font-face { font-family: "Roboto Fig"; font-weight: 400; font-style: normal; font-display: block;
+  src: url(fonts/roboto-math-400-normal.woff2) format("woff2");
+  unicode-range: U+2200-22FF; }
+@font-face { font-family: "Roboto Fig"; font-weight: 500; font-style: normal; font-display: block;
+  src: url(fonts/roboto-latin-500-normal.woff2) format("woff2");
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: "Roboto Fig"; font-weight: 500; font-style: normal; font-display: block;
+  src: url(fonts/roboto-greek-500-normal.woff2) format("woff2");
+  unicode-range: U+0370-0377,U+037A-037F,U+0384-038A,U+038C,U+038E-03A1,U+03A3-03FF; }
+@font-face { font-family: "Roboto Fig"; font-weight: 500; font-style: normal; font-display: block;
+  src: url(fonts/roboto-math-500-normal.woff2) format("woff2");
+  unicode-range: U+2200-22FF; }
+@font-face { font-family: "Roboto Fig"; font-weight: 700; font-style: normal; font-display: block;
+  src: url(fonts/roboto-latin-700-normal.woff2) format("woff2");
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: "Roboto Fig"; font-weight: 700; font-style: normal; font-display: block;
+  src: url(fonts/roboto-greek-700-normal.woff2) format("woff2");
+  unicode-range: U+0370-0377,U+037A-037F,U+0384-038A,U+038C,U+038E-03A1,U+03A3-03FF; }
+@font-face { font-family: "Roboto Fig"; font-weight: 700; font-style: normal; font-display: block;
+  src: url(fonts/roboto-math-700-normal.woff2) format("woff2");
+  unicode-range: U+2200-22FF; }
+
+:root {
+  /* ---- role colours (tone 40 / 90 / 30 / 60) ---- */
+  --md-primary: #235fa6;
+  --md-primary-container: #d5e3ff;     /* tone 90 */
+  --md-on-primary-container: #004788;
+  --md-primary-outline: #5e92dd;
+
+  --md-secondary: #476555;
+  --md-secondary-container: #bbdcc8;   /* tone 85 */
+  --md-on-secondary-container: #2f4d3e;
+  --md-secondary-outline: #789886;
+
+  --md-tertiary: #835415;
+  --md-tertiary-container: #f4b56d;    /* tone 78 */
+  --md-on-tertiary-container: #673d00;
+  --md-tertiary-outline: #bd8543;
+
+  /* ---- neutrals ---- */
+  --md-surface: #ffffff;
+  --md-surface-container-low: #f4f3f7;
+  --md-surface-container: #eeedf1;
+  --md-surface-container-high: #e9e7eb;
+  --md-on-surface: #1a1c1e;
+  --md-on-surface-variant: #43474e;
+  --md-outline: #74777f;
+  --md-outline-strong: #8e9199;
+  --md-outline-variant: #c4c6cf;
+  --md-inverse-surface: #2f3033;
+  --md-inverse-on-surface: #f1f0f4;
+
+  /* ---- semantic roles used by both figures (one legend) ---- */
+  --role-testbed-fill: var(--md-surface-container-low);   /* neutral tone 96 */
+  --role-testbed-line: var(--md-outline-strong);
+  --role-testbed-ink:  var(--md-on-surface-variant);
+  --role-infer-fill:   var(--md-primary-container);
+  --role-infer-line:   var(--md-primary-outline);
+  --role-infer-ink:    var(--md-on-primary-container);
+  --role-train-fill:   var(--md-tertiary-container);
+  --role-train-line:   var(--md-tertiary-outline);
+  --role-train-ink:    var(--md-on-tertiary-container);
+  --role-user-fill:    var(--md-secondary-container);
+  --role-user-line:    var(--md-secondary-outline);
+  --role-user-ink:     var(--md-on-secondary-container);
+  --role-ext-line:     var(--md-outline);
+  --role-cluster-line: var(--md-on-surface-variant);
+  --card-fill:         var(--md-surface);
+  --card-line:         var(--md-outline-strong);
+  --group-line:        var(--md-outline-variant);
+  --wire:              var(--md-on-surface-variant);
+
+  /* ---- type scale (pt at final size) ---- */
+  --t-title: 8.25pt;   /* box titles */
+  --t-body: 6.75pt;    /* box body text, chips, legend: the smallest size */
+  --t-label: 7pt;      /* layer labels, caps */
+  --t-badge: 6.75pt;
+  --lh-body: 12.5px;
+  --logo: 12px;        /* 9 pt brand marks */
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+html, body { background: #ffffff; }
+body { font-family: "Roboto Fig"; color: var(--md-on-surface);
+       font-kerning: normal; text-rendering: geometricPrecision; }
+
+.fig { position: relative; overflow: hidden; background: #ffffff; }
+.fig > svg.shapes { position: absolute; left: 0; top: 0; overflow: visible; }
+.fig .txt { position: absolute; display: flex; flex-direction: column;
+            justify-content: center; padding: 5px 7px 6px; }
+.fig .txt.top { justify-content: flex-start; }
+
+/* ---- SVG shapes ---- */
+.s-layer  { stroke-width: 1px; }
+.s-card   { fill: var(--card-fill); stroke: var(--card-line); stroke-width: 1px; }
+.s-ext    { fill: none; stroke: var(--role-ext-line); stroke-width: 1px; stroke-dasharray: 4 3; }
+.s-group  { fill: none; stroke: var(--group-line); stroke-width: 1px; }
+.s-cluster{ fill: none; stroke: var(--role-cluster-line); stroke-width: 1.75px; }
+.r-testbed { fill: var(--role-testbed-fill); stroke: var(--role-testbed-line); }
+.r-infer   { fill: var(--role-infer-fill);   stroke: var(--role-infer-line); }
+.r-train   { fill: var(--role-train-fill);   stroke: var(--role-train-line); }
+.r-user    { fill: var(--role-user-fill);    stroke: var(--role-user-line); }
+.s-store   { fill: var(--card-fill); stroke: var(--card-line); stroke-width: 1px; }
+
+.wire      { fill: none; stroke: var(--wire); stroke-width: 1.25px;
+             stroke-linejoin: round; stroke-linecap: butt; }
+.wire.dash { stroke-dasharray: 4 3; }
+.head      { fill: var(--wire); stroke: none; }
+
+/* ---- text inside boxes ---- */
+.hd   { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.ttl  { font-size: var(--t-title); font-weight: 500; line-height: 13px;
+        color: var(--md-on-surface); letter-spacing: 0; }
+.ttl .q { font-weight: 400; color: var(--md-on-surface-variant); }
+.bd   { font-size: var(--t-body); font-weight: 400; line-height: var(--lh-body);
+        color: var(--md-on-surface-variant); margin-top: 2px; white-space: nowrap; }
+.bd .ln { display: block; }
+.center { align-items: center; text-align: center; }
+.center .hd { justify-content: center; }
+
+/* component badge: one chip style for C1..C11 */
+.badge { display: inline-flex; align-items: center; height: 12px; padding: 0 3.5px;
+         border-radius: 4px; background: var(--md-inverse-surface);
+         color: var(--md-inverse-on-surface); font-size: var(--t-badge);
+         font-weight: 500; letter-spacing: 0.02em; line-height: 1; flex: none; }
+
+/* layer / group labels: 7 pt caps with tracking */
+.lbl  { position: absolute; font-size: var(--t-label); font-weight: 500;
+        letter-spacing: 0.07em; text-transform: uppercase; line-height: 11px;
+        white-space: nowrap; color: var(--role-testbed-ink); }
+.lbl.r-infer-ink { color: var(--role-infer-ink); }
+.lbl.r-train-ink { color: var(--role-train-ink); }
+.lbl .sub { text-transform: none; letter-spacing: 0.01em; font-weight: 400; }
+
+/* cluster header */
+.chead { position: absolute; white-space: nowrap; color: var(--md-on-surface-variant);
+         font-size: var(--t-body); line-height: 12px; }
+.chead b { font-size: var(--t-title); font-weight: 700; color: var(--md-on-surface);
+           letter-spacing: 0.01em; }
+
+/* sub-chips inside a card (C3 backends) */
+.subchip { display: block; height: 15px; line-height: 13px; margin-top: 3px; padding: 0 6px;
+           border-radius: 6px; border: 1px solid var(--role-infer-line);
+           background: var(--role-infer-fill); color: var(--role-infer-ink);
+           font-size: var(--t-body); white-space: nowrap; }
+
+/* wire labels: small outlined chips sitting on the line */
+.chip { position: absolute; transform: translate(-50%, -50%); white-space: nowrap;
+        font-size: var(--t-body); line-height: 11px; padding: 0.5px 4px 0.5px;
+        border-radius: 4px; background: var(--md-surface);
+        border: 1px solid var(--md-outline-variant); color: var(--md-on-surface-variant);
+        text-align: center; }
+
+/* brand marks and the inline arrow glyph */
+svg.lg { width: var(--logo); height: var(--logo); vertical-align: -2.5px;
+         margin-right: 2.5px; flex: none; }
+svg.arw { width: 8px; height: 6px; vertical-align: 0.5px; margin: 0 1px; }
+svg.arw path { fill: none; stroke: currentColor; stroke-width: 1; }
+
+/* legend: identical block in both figures */
+.legend { position: absolute; display: grid; grid-auto-flow: row;
+          column-gap: 14px; row-gap: 3px; font-size: var(--t-body);
+          color: var(--md-on-surface-variant); white-space: nowrap; }
+.legend .it { display: flex; align-items: center; gap: 5px; line-height: 12px; }
+.legend svg { flex: none; }
+
+/* chips placed beside a vertical wire instead of on it (keeps arrowheads clear) */
+.chip.right { transform: translate(0, -50%); }
+.chip.left  { transform: translate(-100%, -50%); }
+.chip.two   { line-height: 10.5px; padding: 1px 4px; }
+
+/* a card title allowed to wrap onto two lines */
+.hd.wrap { white-space: normal; align-items: flex-start; }
+.hd.wrap .badge { margin-top: 0.5px; }
+
+/* role chips inside a node card (text cue that survives grayscale) */
+.roles { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.role  { display: block; height: 13px; line-height: 11px; padding: 0 4px; border-radius: 4px;
+         border: 1px solid; font-size: var(--t-body); white-space: nowrap; }
+.role.r-infer { background: var(--role-infer-fill); border-color: var(--role-infer-line); color: var(--role-infer-ink); }
+.role.r-train { background: var(--role-train-fill); border-color: var(--role-train-line); color: var(--role-train-ink); }
+.role.r-user  { background: var(--role-user-fill);  border-color: var(--role-user-line);  color: var(--role-user-ink); }
+
+/* badge inside a layer label */
+.lbl .badge { vertical-align: 0; margin-right: 5px; text-transform: none; }

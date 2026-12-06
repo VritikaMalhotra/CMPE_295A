@@ -110,8 +110,14 @@ def plot(res: dict, path: str) -> None:
     models = list(res)
     plt.rcParams.update({"font.size": 9, "text.color": INK, "axes.labelcolor": INK, "xtick.color": MUTED,
                          "ytick.color": MUTED, "axes.edgecolor": MUTED})
-    fig, (ax, bx) = plt.subplots(1, 2, figsize=(12.5, 0.55 * len(models) + 2.4),
-                                 gridspec_kw={"width_ratios": [1, 1.5]}, facecolor=SURFACE)
+    # Panel B is small multiples, one per model with its own y-axis: success ranges from under 1% (SmolLM3) to
+    # about 50% (LFM2.5-2.6B), so one shared axis flattened five of the six models.
+    ncol = 3
+    nrow = int(np.ceil(len(models) / ncol))
+    fig = plt.figure(figsize=(13.5, 0.55 * len(models) + 2.9), facecolor=SURFACE)
+    gs = fig.add_gridspec(nrow, 2 + ncol, width_ratios=[1.55, 0.22] + [1] * ncol, wspace=0.3, hspace=0.55)
+    ax = fig.add_subplot(gs[:, 0])                     # column 1 is a spacer for the colour bar's labels
+    bxs = [fig.add_subplot(gs[r, 2 + c]) for r in range(nrow) for c in range(ncol)]
     # A: heatmap
     R = np.full((len(models), len(CELLS)), np.nan)
     for i, m in enumerate(models):
@@ -144,26 +150,35 @@ def plot(res: dict, path: str) -> None:
     cb.ax.minorticks_off()
     cb.ax.set_yticks([0.5, 0.75, 1, 1.5, 2], ["≤0.5", "0.75", "1", "1.5", "≥2"])
     cb.outline.set_visible(False)
-    # B: grouped bars with ± 1 SD
-    bx.set_facecolor(SURFACE)
-    w = 0.8 / len(CONFIGS)
-    x = np.arange(len(models))
-    for k, c in enumerate(CONFIGS):
-        mu = [100 * (res[m]["success"].get(c, {}).get("all") or {"mean": np.nan})["mean"] for m in models]
-        sd = [100 * (res[m]["success"].get(c, {}).get("all") or {"sd": np.nan})["sd"] for m in models]
-        bx.bar(x + (k - 1.5) * w, mu, w * 0.9, yerr=sd, color=COLORS[k], label=c, edgecolor=SURFACE,
-               linewidth=1, error_kw={"elinewidth": 1, "capsize": 2, "ecolor": INK})
-    bx.set_xticks(x, [LABEL[m] for m in models])
-    bx.set_ylabel("Success, % (mean ± 1 SD)")
-    bx.grid(axis="y", color="#e4e3df", linewidth=0.6)
-    bx.set_axisbelow(True)
-    for s in ("top", "right"):
-        bx.spines[s].set_visible(False)
-    bx.legend(frameon=False, ncol=4, loc="lower left", bbox_to_anchor=(0, 1.0), borderaxespad=0.2)
-    bx.set_title("B. Episode success by configuration\n", loc="left", fontsize=10)
+    # B: one small panel per model, bars with ± 1 SD, each on its own y-axis from 0
+    x = np.arange(len(CONFIGS))
+    for bx, m in zip(bxs, models):
+        bx.set_facecolor(SURFACE)
+        mu = [100 * (res[m]["success"].get(c, {}).get("all") or {"mean": np.nan})["mean"] for c in CONFIGS]
+        sd = [100 * (res[m]["success"].get(c, {}).get("all") or {"sd": np.nan})["sd"] for c in CONFIGS]
+        bars = bx.bar(x, mu, 0.78, yerr=sd, color=COLORS[:len(CONFIGS)], edgecolor=SURFACE, linewidth=1,
+                      error_kw={"elinewidth": 1, "capsize": 2, "ecolor": INK})
+        top = np.nanmax(np.array(mu) + np.nan_to_num(np.array(sd)))
+        bx.set_ylim(0, top * 1.25 if top > 0 else 1)
+        bx.set_xticks(x, [""] * len(CONFIGS))
+        bx.tick_params(axis="x", length=0)
+        bx.tick_params(axis="y", labelsize=7.5)
+        bx.grid(axis="y", color="#e4e3df", linewidth=0.6)
+        bx.set_axisbelow(True)
+        for s in ("top", "right"):
+            bx.spines[s].set_visible(False)
+        bx.set_title(f"{LABEL[m]}  (BF16 {_f(mu[0], 1)}%)", loc="left", fontsize=9)
+    for bx in bxs[len(models):]:
+        bx.set_visible(False)
+    x0 = bxs[0].get_position().x0
+    fig.legend(bars, CONFIGS, frameon=False, ncol=len(CONFIGS), loc="upper left",
+               bbox_to_anchor=(x0 - 0.01, 0.955), fontsize=9)
+    fig.text(x0, 0.985, "B. Episode success, % (mean ± 1 SD over seeds); each model on its own scale",
+             ha="left", va="top", fontsize=10)
     fig.text(0.01, 0.01, "Development data, preview. Paired (task, seed), seeds 1-4; BFCL multi-turn + τ² "
-             "verified; cluster bootstrap over tasks.", fontsize=7.5, color=MUTED)
-    fig.tight_layout(rect=(0, 0.06, 1, 1))
+             "verified; cluster bootstrap over tasks. Panel B: y-axes differ per model; all start at 0.",
+             fontsize=7.5, color=MUTED)
+    fig.subplots_adjust(left=0.08, right=0.99, top=0.86, bottom=0.1)
     fig.savefig(path, dpi=200, facecolor=SURFACE)
 
 
