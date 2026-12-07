@@ -65,6 +65,23 @@ def test_manifest_flags_sha_mismatch(tmp_path, skeleton_exp):
     assert m["n_specs"] == len(specs) and m["prompt_cache"] is False
 
 
+def test_manifest_records_osf_registration_only_for_holdout(tmp_path, skeleton_exp):
+    rec = tmp_path / "osf.json"
+    rec.write_text(json.dumps({"registry": "OSF Registries", "id": "abc12", "url": "https://osf.io/abc12",
+                               "submitted": "2026-11-22", "embargo_end": "2027-11-22"}))
+    assert reg.registration_for("hold_ref_qwen3_0p6b", str(rec))["id"] == "abc12"
+    assert reg.registration_for("ref_qwen3_0p6b", str(rec)) is None
+    assert reg.registration_for("hold_ref_qwen3_0p6b", str(tmp_path / "missing.json")) is None
+    # the repo's record is present and the manifest picks it up without touching the experiment hash
+    hold = {**skeleton_exp, "name": "hold_test"}
+    specs = reg.expand(hold, TASKS[:1])
+    m = reg.build_manifest(specs, {}, {}, hash_files=False)
+    assert m["registration"]["id"] == "xwq5y" and m["label"].startswith("confirmatory")
+    assert m["experiment_hash"] == reg.experiment_hash(specs)
+    dev = reg.build_manifest(reg.expand(skeleton_exp, TASKS[:1]), {}, {}, hash_files=False)
+    assert dev["registration"] is None and dev["label"].startswith("development")
+
+
 def test_config_lock_is_exclusive_and_released(tmp_path):
     from testbed.run import _try_lock
     p = str(tmp_path / "locks" / "k.lock")
@@ -148,3 +165,17 @@ def test_manifest_task_order_takes_any_id():
     ids = ["[mobile_data_issue]data_mode_off|data_usage_exceeded[PERSONA:None]", "10", "multi_turn_base_10",
            "multi_turn_base_2", "7"]
     assert sorted(ids, key=_task_order) == ["multi_turn_base_2", "multi_turn_base_10", "7", "10", ids[0]]
+
+
+def test_repair_may_set_its_own_seeds_and_decoding(skeleton_exp):
+    """A repair entry with seeds/decoding (the greedy pass of a repaired configuration) expands like a baseline;
+    entries without them keep their run_ids."""
+    before = {s.run_id for s in reg.expand(skeleton_exp, TASKS)}
+    r1 = next(r for r in skeleton_exp["repairs"] if r["repair"] == "r1")
+    exp = {**skeleton_exp, "repairs": list(skeleton_exp["repairs"]) + [
+        {**r1, "decoding": {"temperature": 0.0, "top_k": 1}, "seeds": [0]}]}
+    specs = reg.expand(exp, TASKS)
+    greedy = [s for s in specs if s.repair == "r1" and s.seed == 0]
+    assert len(greedy) == len(TASKS)
+    assert all(s.decoding["temperature"] == 0.0 and s.decoding["top_k"] == 1 for s in greedy)
+    assert before <= {s.run_id for s in specs}            # nothing that existed changed

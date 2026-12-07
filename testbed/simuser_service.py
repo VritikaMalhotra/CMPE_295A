@@ -9,6 +9,8 @@ need this job.
                           alive; the file is removed when the job stops.
 * ``wait_for_endpoint`` - agent side: wait for the file, check it serves the experiment's simulator (model
                           file, SHA-256, context), check /health, return the URL.
+* ``reconnect``         - agent side, after an outage: wait for the restarted simulator and switch the cache's
+                          upstream to its new URL (the job restarts a crashed llama-server, 2026-11-18).
 
     python -m testbed.run +experiment=<exp> simuser_serve=true simuser_endpoint=<file>   # the simulator job
     TESTBED_SIMUSER_ENDPOINT=<file> python -m testbed.run +experiment=<exp> local=true  # an agent job
@@ -87,13 +89,25 @@ def wait_for_endpoint(path: str, sim: dict, timeout_s: float = 1800, poll_s: flo
         time.sleep(poll_s)
 
 
+def reconnect(cache, path: str, sim: dict, timeout_s: float = 1800, poll_s: float = 10) -> Optional[str]:
+    """Agent side, after an outage: wait for the simulator job to announce itself again (slurm/simuser.sbatch
+    restarts a crashed llama-server on a new port and rewrites ``path``), point ``cache`` at it and return its
+    URL; None if none comes back within ``timeout_s`` (the runner then leaves the tau2 episodes pending)."""
+    try:
+        url = wait_for_endpoint(path, sim, timeout_s=timeout_s, poll_s=poll_s)
+    except RuntimeError:
+        return None
+    cache.upstream = url.rstrip("/")
+    return url
+
+
 def serve(sim: dict, model_path: str, binary: str, endpoint: str, log_path: str, parallel: int = 4,
-          check_s: float = 30) -> None:
+          check_s: float = 30, extra_args: tuple = ()) -> None:
     """Run until the job is stopped (SIGTERM -> SystemExit in testbed.run.main) or llama-server dies."""
     from .backends import LlamaServer, ServerConfig
     ctx = int(sim.get("ctx", 32768))
     scfg = ServerConfig(binary=binary, model_path=model_path, backend="cuda", ctx=ctx * parallel, seed=0,
-                        host="0.0.0.0", parallel=parallel, extra_args=("--jinja",))
+                        host="0.0.0.0", parallel=parallel, extra_args=("--jinja", *extra_args))
     with LlamaServer(scfg, log_path=log_path, startup_timeout_s=900) as server:
         rec = endpoint_record(sim, f"http://{socket.gethostname()}:{server.port}", ctx, parallel)
         write_endpoint(endpoint, rec)

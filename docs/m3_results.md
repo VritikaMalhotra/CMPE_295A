@@ -204,3 +204,98 @@ its ids are disjoint from the training set.
   - Ranking task 112006_0 (1.7B) started 18:03 on g2.
   - Every P100 node has one GPU, and the 2-node cap is taken by cs002 (agents) and one P100. So the ranking tasks
     run one at a time (112006_1 and 112011 wait), not two in parallel as the 6 h budget assumed.
+
+## R2b for Qwen3-1.7B and LFM2.5-1.2B-Instruct (resumed 2026-11-19, Ekant's account)
+
+The Nov 10 arrays had failed: Qwen3-1.7B hit the 8 h limit at 179 of 196 tensors, and LFM2.5-1.2B crashed on its
+first tensor (llama.cpp printed a non-UTF-8 byte; fixed in `4c23d1a`). Resumed on P100s with the existing BF16
+base logits and score files (`RANK_SKIP_BASE=1`, `RANK_TIME=12:00:00`): ranking 156550 / 156555, select + build
+156551 / 156556, KL 156552–156553 / 156557–158. Same settings as 0.6B (ctx 512, 1,000 chunks, text SHA-256
+`dc06ce1f…`; KL on WikiText-2 test, 50 chunks).
+
+- **Selection and FR-E10** (`results/m3/r2b_selection_*.json`, `r2b_check_*.json`, `r2b_tensor_types_*.txt`):
+  - Qwen3-1.7B: 59 tensors to Q8_0, 36.0% of linear weights, predicted 5.501, measured **5.524** bits per weight.
+  - LFM2.5-1.2B: 29 tensors to Q8_0, 29.8% of linear weights, predicted 5.555, measured **5.573** bits per weight.
+  - Both pass 5.5 ± 0.1. Added to `results/m3/models_manifest.json` as `R2b-LS5.5` (SHA-256 `f6903fb2…`,
+    `4585181b…`).
+  - LFM2.5's ten `shortconv.conv.weight` kernels score KL 0 exactly: llama-quantize leaves them unquantized, so they
+    cost ranking time (about 9 min each) but cannot be selected. Drop them from `rank_tensors.py list` before the
+    next ranking.
+- **KL against BF16** (merged into `results/m3/kl_{cuda,cpu}_<model>.json`):
+
+  | Model | File | Bits per weight | KLD CUDA | KLD CPU |
+  |---|---|---|---|---|
+  | Qwen3-1.7B | IQ4_XS | 4.63 | 0.0787 | 0.0831 |
+  | | Q4_K_M | 5.05 | 0.1069 | 0.1086 |
+  | | **R2b-LS5.5** | **5.52** | **0.0920** | **0.0900** |
+  | | Q5_0-pure | 5.53 | 0.0592 | 0.0572 |
+  | LFM2.5-1.2B | IQ4_XS | 4.53 | 0.0958 | 0.0951 |
+  | | Q4_K_M | 5.00 | 0.1020 | 0.1058 |
+  | | **R2b-LS5.5** | **5.57** | **0.0975** | **0.0943** |
+  | | Q5_0-pure | 5.52 | 0.0472 | 0.0459 |
+
+- **Reading.** The 0.6B pattern repeats: at the same file size, R2b's WikiText KL is 1.6× (1.7B) and 2.1× (LFM)
+  that of uniform Q5_0-pure, and no better than IQ4_XS at about 0.9–1.0 fewer bits per weight. This check is
+  outside R2b's ranking domain (agent conversations); contrast 5 of the registered RQ2 family (R2b vs Q5_0, two
+  sided) is the real test.
+
+## R3 trainer and pilot (2026-11-21, Ekant; R3 owner Yashashav)
+
+No production QAD trainer existed (only the 50-step S7 toy), so `train/qad.py` was written: the three arms on
+identical data order, exact Q4_0 fake quantization of every tensor `--pure Q4_0` quantizes (including the tied
+embedding/output matrix), fp32 master weights with BF16 autocast, 30-minute checkpoints and a USR1 requeue that
+resumes with bit-identical losses (`tests/test_qad.py`). Data: the QAD mix packed per model into 2,048-token
+sequences (`$CMPE295_GROUP/data/qad_pack/<model>`: Qwen3 25,132 sequences, LFM2.5 24,606; 58 LFM2.5 records the
+template could not render). Eval: 64 sequences of the R2b ranking conversations, disjoint from the mix.
+
+Held-out per-token KL to the BF16 teacher, Q4_0 student (fake quantization on) after 150 steps (4.9M tokens), H100:
+
+| Model | Plain Q4_0 | QAD-KL | KL+CE, CE 0.5 | KL+CE, CE 0.1 | Control (KL+CE 0.5, FQ off) | tok/s (KL) |
+|---|---|---|---|---|---|---|
+| Qwen3-0.6B | 0.177 | 0.080 | 0.109 | 0.082 | 0.203 | 14,500 |
+| Qwen3-1.7B | 0.185 | 0.084 | 0.166 (60 steps) | 0.091 | – | 8,060 |
+| LFM2.5-1.2B | 0.408 | 0.245 | 0.496 (60 steps) | 0.273 | – | 14,160 |
+
+- QAD-KL roughly halves the Q4_0 student's divergence on the Qwen3 models and cuts it 40% on LFM2.5 within 5M tokens.
+- A CE weight of 0.5 pulls the student away from its teacher (its 16-bit KL rises) and on LFM2.5 makes Q4_0 worse
+  than no training; 0.1 keeps nearly all of the QAD-KL gain. **Registered setting: CE weight 0.1**, learning rate
+  1e-5 for every model (pre-registration §2). Chosen on held-out KL only, not on any benchmark.
+- Export check on the 0.6B QAD-KL pilot: 197 Q4_0 tensors, all bit-identical to the trained codes; count matches the
+  197 fake-quantized weights.
+- Peak memory: 35 GB (0.6B), 62 GB (1.7B), 37 GB (LFM2.5) at micro-batch 2. Full pass per arm: about 1 h (0.6B,
+  LFM2.5) and 2 h (1.7B).
+
+## R3 full runs (2026-11-21)
+
+Nine runs (jobs 162971–162979): three arms × three core models, one pass over the packed QAD mix (1,570 steps,
+51.4M tokens for Qwen3; 1,537 steps for LFM2.5), CE weight 0.1, learning rate 1e-5, one H100 each, no requeues
+(45 min to 1.9 h). Summary with every eval point: `results/m3/r3_training.json`.
+
+**Held-out agent-conversation KL to BF16** (64 R2b ranking conversations, Q4_0 student at the end of training):
+
+| Model | Plain Q4_0 | QAD-KL | QAD-KL+CE | Control (trained at 16 bits, then Q4_0) |
+|---|---|---|---|---|
+| Qwen3-0.6B | 0.177 | **0.043** | 0.049 | 0.160 |
+| Qwen3-1.7B | 0.185 | **0.050** | 0.059 | 0.150 |
+| LFM2.5-1.2B | 0.408 | **0.145** | 0.166 | 0.285 |
+
+**Export** (`train/export_r3.py`, jobs 164193–164205 and 164247–164249; reports `results/m3/r3_export_*.json`):
+every Q4_0 file holds exactly the trained codes (max difference 0.0; 197 tensors for Qwen3, 93 for LFM2.5, each equal
+to the number of fake-quantized weights). Files `$TESTBED_MODELS/<model>-R3-{QAD-KL,QAD-KLCE,CTRL}-Q4_0-pure.gguf`
+and `<model>-R3-CTRL-BF16.gguf`, in `results/m3/models_manifest.json`. The first 1.7B exports failed because the
+base model's shard index was copied into `final/` (fixed in `7cc9875`).
+
+**WikiText-2 KL to BF16** (out of the training domain; CUDA, CPU within 0.003; merged into `results/m3/kl_*`):
+
+| Model | Plain Q4_0 | QAD-KL | QAD-KL+CE | Control Q4_0 | Control BF16 |
+|---|---|---|---|---|---|
+| Qwen3-0.6B | 0.246 | **0.069** | 0.072 | 0.227 | 0.006 |
+| Qwen3-1.7B | 0.218 | **0.081** | 0.087 | 0.191 | 0.012 |
+| LFM2.5-1.2B | 0.184 | 0.191 | **0.157** | 0.238 | 0.068 |
+
+- **QAD recovers most of the Q4_0 divergence** on the Qwen3 models (−72% / −63% on WikiText, −73–76% in domain),
+  far more than the train-longer control (−7–13%), so the gain comes from training under quantization.
+- **LFM2.5 does not transfer out of domain:** QAD-KL cuts in-domain KL from 0.41 to 0.15 but is slightly worse than
+  plain Q4_0 on WikiText; KL+CE is 15% better. Its control also moves the 16-bit model far more (KL 0.068 vs 0.006–0.012
+  for Qwen3). The registered agent-task contrasts (RQ2 contrasts 8–10) are the test that counts.
+- These checks are development data; R3's confirmatory evaluation is stage C3 on the BFCL holdout.

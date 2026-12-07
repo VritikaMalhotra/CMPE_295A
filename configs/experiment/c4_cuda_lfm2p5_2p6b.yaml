@@ -1,0 +1,47 @@
+# @package _global_
+# Confirmatory C4 (H4/RQ4), CUDA, docs/m3_c4_plan.md. Do not run before the OSF update with the RQ4 claims.
+# 4 configurations x 20 cost-set tasks x 10 repetitions, greedy, one exclusive A100 node.
+# Written by scripts/make_c4_configs.py from the registered hold_ref/hold_h1/hold_c3 files; edit that script.
+experiment:
+  name: c4_cuda_lfm2p5_2p6b
+  model: lfm2.5-2.6b
+  benchmark: bfcl_multi_turn_base
+  task_ids_file: results/m3/c4_cost_set.json
+  n_tasks: 20
+  thinking: false
+  max_steps_per_turn: 20
+  baselines:
+    - {variant: bf16, backend: cuda, decoding: {temperature: 0.0, top_k: 1}, seeds: [0]}
+    - {variant: q4_0, backend: cuda, decoding: {temperature: 0.0, top_k: 1}, seeds: [0]}
+    - {variant: q4_k_m, backend: cuda, decoding: {temperature: 0.0, top_k: 1}, seeds: [0]}
+    - {variant: iq4_xs, backend: cuda, decoding: {temperature: 0.0, top_k: 1}, seeds: [0]}
+  baseline_seeds: [0]
+  repairs: []
+  repair_seeds: [0]
+  decoding: {temperature: 0.7, top_p: 0.8, top_k: 20, min_p: 0.0, n_predict: 4096, cache_prompt: false}
+  server: {ctx: 40960}
+  extra_benchmarks:
+    - {name: bfcl_multi_turn_miss_func}
+    - {name: bfcl_multi_turn_miss_param}
+c4:
+  confirmatory: true
+  registered: null        # confirmatory runs refuse to start until this holds the OSF update's filing date
+  reps: 10
+  only_reps: null
+  rep_groups: null        # one job runs every repetition
+  order_seed: 295
+  idle_s: 30
+  warmup_tokens: 16
+  gres_gpu: gpu:a100:4     # all GPUs of the node, one used (no exclusive nodes on gpuqs: 56-CPU cap)
+  cpus_cuda: 56
+  cpu_threads: 28          # all physical cores of a cpuqs c-node (2 x 14), fixed so outputs match across nodes
+  exclude: cs002          # docs/cluster.md: CUDA context fails on cs002
+  time_cuda: "1-00:00:00"
+  time_cpu: "5-00:00:00"
+  collect: false
+slurm:
+  max_requeue: 5
+models:
+  lfm2.5-2.6b:
+    hf_repo: LiquidAI/LFM2.5-2.6B
+    files: {bf16: LFM2.5-2.6B-BF16.gguf, q4_0: LFM2.5-2.6B-Q4_0-pure.gguf, q4_k_m: LFM2.5-2.6B-Q4_K_M.gguf, iq4_xs: LFM2.5-2.6B-IQ4_XS.gguf}

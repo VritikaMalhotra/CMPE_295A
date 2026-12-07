@@ -18,6 +18,7 @@ import sys
 import time
 import traceback
 from collections import OrderedDict
+from typing import Optional
 
 import hydra
 from omegaconf import DictConfig, OmegaConf
@@ -25,17 +26,31 @@ from omegaconf import DictConfig, OmegaConf
 from . import registry as reg
 from .adapter import load_bfcl_multi_turn, sample_task_ids, skeleton_task_ids
 from . import prompt_formats
-from .backends import Backend, LlamaServer, ServerConfig
+from .backends import Backend, LlamaServer, RoutingBackend, ServerConfig
 from .grammar import grammars_for, task_grammar, task_grammar_free
 from .logger import MAX_INFRA_ATTEMPTS, StepLogger, record_retry, retry_count, to_parquet
 
 MAX_SIM_REQUEST_FAILS = 3   # this many episodes in a row with a simulator HTTP 500: stop as for an outage
+MAX_OUTAGE_REQUEUES = 3     # per episode: re-run it after the simulator came back (an outage is never an attempt)
 from .profiler import GpuMeter
 from .runner import run_episode
 from .spec import RunSpec
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GRAMMARS = {"none": None, "free": task_grammar_free, "forced": task_grammar}   # spec.Constraint values
+
+
+def load_task_ids_file(path: str) -> dict[str, list[str]]:
+    """A registered task list (``results/m3/holdout_tasks_bfcl.json``): benchmark -> task ids, checked against
+    the SHA-256 of its newline-joined ids so an edited list cannot run under the registered name."""
+    import hashlib
+    import json
+    d = json.load(open(path))
+    cats = {k: [str(t) for t in v] for k, v in d["categories"].items()}
+    got = hashlib.sha256("\n".join(t for v in cats.values() for t in v).encode()).hexdigest()
+    if d.get("sha256_of_ids") and got != d["sha256_of_ids"]:
+        raise ValueError(f"{path}: task ids do not match their recorded SHA-256 ({got} != {d['sha256_of_ids']})")
+    return cats
 
 
 def _abs(p: str) -> str:
@@ -48,10 +63,13 @@ def _plan(cfg: DictConfig):
     category = exp["benchmark"].removeprefix("bfcl_")
     # task_sample: the study's fixed-seed sample (adapter.sample_task_ids); otherwise the first n in file order
     pick = sample_task_ids if exp.get("task_sample") else skeleton_task_ids
-    task_ids = pick(category=category, n=int(exp["n_tasks"]))
+    listed = load_task_ids_file(_abs(exp["task_ids_file"])) if exp.get("task_ids_file") else {}
+    task_ids = listed[exp["benchmark"]] if listed else pick(category=category, n=int(exp["n_tasks"]))
     tasks = {exp["benchmark"]: task_ids}
     for extra in exp.get("extra_benchmarks", []) or []:
-        if "task_ids" in extra:
+        if extra["name"] in listed:                          # a registered task list (H1 holdout)
+            tasks[extra["name"]] = listed[extra["name"]]
+        elif "task_ids" in extra:
             tasks[extra["name"]] = [str(t) for t in extra["task_ids"]]
         elif extra["name"].startswith("bfcl_"):              # another BFCL category, sampled like the main one
             tasks[extra["name"]] = pick(category=extra["name"].removeprefix("bfcl_"),
@@ -70,8 +88,8 @@ def _plan(cfg: DictConfig):
         tasks = filter_tasks(tasks, _abs(exp["inclusion"]))
         task_ids = tasks[exp["benchmark"]]
     specs = reg.expand_all(exp, tasks)
-    model_files = {v: os.path.join(_abs(cfg.paths.models_dir), f) for v, f in model["files"].items()
-                   if any(s.variant == v for s in specs)}
+    used = {s.variant for s in specs} | {s.server["route"]["high"] for s in specs if s.server.get("route")}
+    model_files = {v: os.path.join(_abs(cfg.paths.models_dir), f) for v, f in model["files"].items() if v in used}
     binaries = {"cuda": _abs(cfg.paths.llama_cuda), "cpu": _abs(cfg.paths.llama_cpu)}
     own_sim = _simuser(specs) and (cfg.get("simuser_serve") or not cfg.get("simuser_endpoint"))
     need = {s.backend for s in specs} | ({"cuda"} if own_sim else set())   # the simulator runs on CUDA
@@ -140,9 +158,12 @@ class SimStack:
         self.server = None
         upstream = None
         endpoint = cfg.get("simuser_endpoint")
-        if mode == "live" and endpoint:                 # the experiment's simulator job (decision 4)
+        self.endpoint = _abs(endpoint) if (mode == "live" and endpoint) else None
+        self.sim = sim
+        self.wait_s = float(cfg.get("simuser_wait_s") or 1800)
+        if self.endpoint:                               # the experiment's simulator job (decision 4)
             from .simuser_service import wait_for_endpoint
-            upstream = wait_for_endpoint(_abs(endpoint), sim, timeout_s=float(cfg.get("simuser_wait_s") or 1800))
+            upstream = wait_for_endpoint(self.endpoint, sim, timeout_s=self.wait_s)
         elif mode == "live":
             scfg = ServerConfig(binary=binary, model_path=_sim_file(cfg, sim), backend="cuda",
                                 ctx=int(sim.get("ctx", 32768)), seed=0, extra_args=("--jinja",))
@@ -156,6 +177,13 @@ class SimStack:
                                   max_upstream_hours=cfg.get("simuser_max_hours"))
         self.proxy = CacheProxy(self.cache).__enter__()
         self.base_url = self.proxy.base_url
+
+    def reconnect(self) -> Optional[str]:
+        """After an outage: the restarted simulator job's URL (cache upstream switched to it), or None."""
+        if not self.endpoint:
+            return None
+        from .simuser_service import reconnect
+        return reconnect(self.cache, self.endpoint, self.sim, timeout_s=self.wait_s)
 
     def sync(self) -> None:
         if self.db != self.dir_copy:
@@ -201,6 +229,7 @@ def run_local(cfg, r: reg.Registry, specs, category, model_files, binaries) -> N
     sim: SimStack | None = None
     sim_down = False
     sim_req_fails = 0           # consecutive SimulatorRequestFailed; MAX_SIM_REQUEST_FAILS in a row = an outage
+    outages: dict[str, int] = {}  # run_id -> times re-queued after a simulator outage
     logs = os.path.join(r.dir, "server_logs")
     os.makedirs(logs, exist_ok=True)
     t_all = time.time()
@@ -245,8 +274,22 @@ def run_local(cfg, r: reg.Registry, specs, category, model_files, binaries) -> N
             print(f"  server failed to start: {e}; skipping this configuration", flush=True)
             lock.close()
             continue
+        route, srv_high = s0.server.get("route"), None
         try:
             be = Backend(srv, s0.decoding, thinking=s0.thinking, fmt=fmt)
+            if route:                                   # R2c: a second, high-precision copy on the same device
+                hcfg = ServerConfig(binary=binaries[s0.backend], model_path=model_files[route["high"]],
+                                    backend=s0.backend, ctx=int(s0.server.get("ctx", 40960)),
+                                    threads=cfg.cpu_threads if s0.backend == "cpu" else None)
+                try:
+                    srv_high = LlamaServer(hcfg, log_path=os.path.join(logs, f"{key}.high.log")).__enter__()
+                except Exception as e:                  # skip this configuration, as for the first server
+                    print(f"  high-precision server failed to start: {e}; skipping this configuration", flush=True)
+                    continue
+                be = RoutingBackend(be, Backend(srv_high, s0.decoding, thinking=s0.thinking, fmt=fmt),
+                                    s0.variant, route["high"], route.get("policy", "tool_call"))
+                print(f"  R2c: {s0.variant} + {route['high']} resident, policy {route.get('policy', 'tool_call')}",
+                      flush=True)
             for s in group:
                 if os.path.exists(os.path.join(r.dir, "episodes", f"{s.run_id}.json")):
                     continue
@@ -299,6 +342,17 @@ def run_local(cfg, r: reg.Registry, specs, category, model_files, binaries) -> N
                         continue
                     if type(e).__name__ == "SimulatorUnavailable":
                         log.abort()
+                        # the simulator job restarts a crashed llama-server (slurm/simuser.sbatch): wait for it,
+                        # then run this episode again at the end of the group; an outage is never an attempt
+                        outages[s.run_id] = outages.get(s.run_id, 0) + 1
+                        url = sim.reconnect() if outages[s.run_id] <= MAX_OUTAGE_REQUEUES else None
+                        if url:
+                            print(f"  {s.task_id} seed={s.seed}: simulated user unavailable ({e}); reconnected to "
+                                  f"{url}, episode queued again ({outages[s.run_id]} of {MAX_OUTAGE_REQUEUES})",
+                                  flush=True)
+                            sim_req_fails = 0
+                            group.append(s)             # the for loop below reaches appended items
+                            continue
                         print(f"  {s.task_id} seed={s.seed}: simulated user unavailable ({e}); "
                               "stopping tau2 scheduling, episodes stay pending", flush=True)
                         sim_down = True
@@ -308,6 +362,9 @@ def run_local(cfg, r: reg.Registry, specs, category, model_files, binaries) -> N
                     print(f"  {s.task_id} seed={s.seed} FAILED (will retry on next run)\n"
                           + traceback.format_exc(limit=3), flush=True)
         finally:
+            if srv_high is not None:
+                print(f"  R2c steps served: {be.counts}", flush=True)
+                srv_high.__exit__(None, None, None)
             srv.__exit__(None, None, None)
             lock.close()                                # releases the flock
     if sim is not None:
@@ -449,7 +506,10 @@ def write_slurm(cfg, r: reg.Registry, exp_name: str) -> str:
     with open(cfg_list, "w") as f:
         f.write("\n".join(keys) + "\n")
     sb = cfg.slurm
-    common = dict(job=f"tb-{exp_name}", partition=sb.partition_gpu, gres=sb.gres_gpu, time=sb.time,
+    cpu_only = all(s.backend == "cpu" for s in r.pending())     # CPU-backend arrays need no GPU (stage C2)
+    common = dict(job=f"tb-{exp_name}", time=sb.time,
+                  partition=sb.get("partition_cpu_long", "cpuqs") if cpu_only else sb.partition_gpu,
+                  gres_line="" if cpu_only else f"#SBATCH --gres={sb.gres_gpu}",
                   account_line=f"#SBATCH -A {sb.account}" if sb.account else "",
                   logdir=os.path.join(r.dir, "slurm_logs"), repo=REPO, experiment=exp_name)
     os.makedirs(common["logdir"], exist_ok=True)
@@ -533,7 +593,8 @@ def main(cfg: DictConfig) -> None:
         os.makedirs(os.path.join(r.dir, "server_logs"), exist_ok=True)
         serve(sim, _sim_file(cfg, sim), binaries["cuda"], _abs(cfg.simuser_endpoint),
               os.path.join(r.dir, "server_logs", f"simuser_service_{os.environ.get('SLURM_JOB_ID', os.getpid())}.log"),
-              parallel=int(cfg.get("simuser_parallel") or 4))
+              parallel=int(cfg.get("simuser_parallel") or 4),
+              extra_args=tuple(str(a) for a in (cfg.get("simuser_extra_args") or ())))
         return
     if cfg.replay:
         replay_one(cfg, r, specs, category, model_files, binaries, str(cfg.replay))

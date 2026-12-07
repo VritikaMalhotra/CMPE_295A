@@ -1,0 +1,111 @@
+@import "tailwindcss";
+@import "@fontsource-variable/public-sans/wght.css";
+@import "@fontsource-variable/atkinson-hyperlegible-mono/wght.css";
+
+/* Palette: the demo's own frames and figures (docs/dec4/demo/frames, analysis/damage_map.py). Series colours are the
+   validated categorical slots the damage map already uses, so BF16 is the same blue and Q4_0 the same orange on
+   every screen of the meeting. Status colours are distinct from the series and always ship with an icon + label. */
+@theme {
+  --font-sans: "Public Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Atkinson Hyperlegible Mono Variable", ui-monospace, "SF Mono", Menlo, monospace;
+
+  --color-ink: #1a1a19;
+  --color-ink-2: #4f4e4a;
+  --color-muted: #6b6a66;
+  --color-ground: #f1f0ec;
+  --color-surface: #fcfcfb;
+  --color-sunk: #e9e8e3;
+  --color-line: #dcdad3;
+  --color-line-strong: #b9b7b0;
+
+  --color-rail: #1c1b19;
+  --color-rail-2: #2b2a27;
+  --color-rail-line: #3a3935;
+  --color-rail-ink: #efeee9;
+  --color-rail-muted: #a8a59e;
+
+  --color-bf16: #2a78d6;
+  --color-bf16-wash: #e8f0fb;
+  --color-q40: #eb6834;
+  --color-q40-wash: #fdeee7;
+  --color-r1: #6a4ce2;
+  --color-r1-wash: #efebfc;
+  --color-qkm: #1baf7a;
+  --color-iq4: #eda100;
+
+  --color-good: #0aac23;
+  --color-good-ink: #0b6b1c;
+  --color-good-wash: #e5f3e7;
+  --color-bad: #dc3c3d;
+  --color-bad-ink: #a42424;
+  --color-bad-wash: #fbe9e8;
+  --color-warn: #f2a600;
+  --color-warn-ink: #6f4b00;
+  --color-warn-wash: #fdf2d8;
+  --color-focus: #257de0;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@layer base {
+  html {
+    font-size: 16px;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply bg-ground text-ink font-sans;
+    font-feature-settings: "kern" 1;
+  }
+  ::selection {
+    background: #cfe0f7;
+    color: var(--color-ink);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line-strong) transparent;
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--color-line-strong);
+    border-radius: 10px;
+    border: 3px solid var(--color-ground);
+  }
+  code,
+  kbd,
+  .mono {
+    font-family: var(--font-mono);
+    font-variant-ligatures: none;
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@keyframes live-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.82); }
+}
+.live-dot { animation: live-pulse 1.4s ease-in-out infinite; }
+
+@keyframes shimmer {
+  0% { background-position: -400px 0; }
+  100% { background-position: 400px 0; }
+}
+.shimmer {
+  background: linear-gradient(90deg, var(--color-sunk) 0%, #f7f6f3 50%, var(--color-sunk) 100%);
+  background-size: 800px 100%;
+  animation: shimmer 1.3s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-dot, .shimmer { animation: none; }
+}

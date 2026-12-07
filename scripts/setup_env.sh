@@ -29,6 +29,9 @@ fi
 [ $BUILD_ONLY = 1 ] && [ -n "${TESTBED_SITE:-}" ] && [ -z "${SLURM_JOB_ID:-}" ] && {
   echo "--build-only compiles; on the cluster run it in a job: sbatch slurm/build_llama.sbatch"; exit 2; }
 JOBS=${SLURM_CPUS_PER_TASK:-$(nproc)}
+# -DLLAMA_USE_PREBUILT_UI=OFF on every llama.cpp configure: llama-server otherwise downloads its web UI from
+# Hugging Face by build number. A --depth 1 clone reports build 1, so it falls back to the latest UI, which fails
+# this commit's asset check and stops the build. The testbed never uses the web UI.
 
 cd "$ROOT"
 if [ $BUILD_ONLY = 0 ]; then
@@ -80,33 +83,33 @@ if [ $WANT_LLAMA = 1 ]; then
     exit 0
   fi
   if [ ! -x "$SRC/build-cpu/bin/llama-server" ]; then
-    cmake -S "$SRC" -B "$SRC/build-cpu" -DGGML_CUDA=OFF -DLLAMA_CURL=OFF -DCMAKE_BUILD_TYPE=Release ${LLAMA_CPU_FLAGS:-}
+    cmake -S "$SRC" -B "$SRC/build-cpu" -DGGML_CUDA=OFF -DLLAMA_CURL=OFF -DLLAMA_USE_PREBUILT_UI=OFF -DCMAKE_BUILD_TYPE=Release ${LLAMA_CPU_FLAGS:-}
     cmake --build "$SRC/build-cpu" -j "$JOBS" --target llama-server llama-quantize llama-bench llama-perplexity llama-imatrix
   fi
   if [ $WANT_CUDA = 1 ] && [ ! -x "$SRC/build-cuda/bin/llama-server" ]; then
     # CUDA_ARCHS (the cluster: "60;80;90") or this machine's GPU; a build only runs on the GPUs it targets
     ARCH=${CUDA_ARCHS:-$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2>/dev/null | head -1 | tr -d .)}
     cmake -S "$SRC" -B "$SRC/build-cuda" -DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES="${ARCH:-80}" \
-          -DLLAMA_CURL=OFF -DCMAKE_BUILD_TYPE=Release ${LLAMA_CPU_FLAGS:-}
+          -DLLAMA_CURL=OFF -DLLAMA_USE_PREBUILT_UI=OFF -DCMAKE_BUILD_TYPE=Release ${LLAMA_CPU_FLAGS:-}
     cmake --build "$SRC/build-cuda" -j "$JOBS" --target llama-server llama-quantize llama-bench llama-perplexity llama-imatrix
   fi
   # CPU llama-bench (C9 speed tables) was added after the first cached build. The cache keeps binaries but not
   # object files, so this recompiles the CPU libraries (~10-15 min on 2 cores). The CUDA build is not touched:
   # GPU speed comes from the per-step timings of the episodes.
   if [ $WANT_CUDA = 0 ] && [ ! -x "$SRC/build-cpu/bin/llama-bench" ]; then   # CPU machines only
-    cmake -S "$SRC" -B "$SRC/build-cpu" -DGGML_CUDA=OFF -DLLAMA_CURL=OFF -DCMAKE_BUILD_TYPE=Release ${LLAMA_CPU_FLAGS:-} >/dev/null
+    cmake -S "$SRC" -B "$SRC/build-cpu" -DGGML_CUDA=OFF -DLLAMA_CURL=OFF -DLLAMA_USE_PREBUILT_UI=OFF -DCMAKE_BUILD_TYPE=Release ${LLAMA_CPU_FLAGS:-} >/dev/null
     cmake --build "$SRC/build-cpu" -j "$JOBS" --target llama-bench
   fi
   # llama-perplexity (KL checks against BF16, M2) and llama-imatrix (IQ4_XS variants, M3) came after the first
   # builds, so existing build trees get just these two targets added; the other binaries are left as they are.
   if [ -x "$SRC/build-cpu/bin/llama-server" ] && [ ! -x "$SRC/build-cpu/bin/llama-perplexity" ]; then
-    cmake -S "$SRC" -B "$SRC/build-cpu" -DGGML_CUDA=OFF -DLLAMA_CURL=OFF -DCMAKE_BUILD_TYPE=Release ${LLAMA_CPU_FLAGS:-} >/dev/null
+    cmake -S "$SRC" -B "$SRC/build-cpu" -DGGML_CUDA=OFF -DLLAMA_CURL=OFF -DLLAMA_USE_PREBUILT_UI=OFF -DCMAKE_BUILD_TYPE=Release ${LLAMA_CPU_FLAGS:-} >/dev/null
     cmake --build "$SRC/build-cpu" -j "$JOBS" --target llama-perplexity llama-imatrix
   fi
   if [ $WANT_CUDA = 1 ] && [ -x "$SRC/build-cuda/bin/llama-server" ] && [ ! -x "$SRC/build-cuda/bin/llama-perplexity" ]; then
     ARCH=${CUDA_ARCHS:-$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2>/dev/null | head -1 | tr -d .)}
     cmake -S "$SRC" -B "$SRC/build-cuda" -DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES="${ARCH:-80}" \
-          -DLLAMA_CURL=OFF -DCMAKE_BUILD_TYPE=Release ${LLAMA_CPU_FLAGS:-} >/dev/null
+          -DLLAMA_CURL=OFF -DLLAMA_USE_PREBUILT_UI=OFF -DCMAKE_BUILD_TYPE=Release ${LLAMA_CPU_FLAGS:-} >/dev/null
     cmake --build "$SRC/build-cuda" -j "$JOBS" --target llama-perplexity llama-imatrix
   fi
   if [ -n "$CACHE" ] && [ ! -f "$CACHE/llama.cpp-$LLAMA_COMMIT.tar" ] && [ "$SRC" = "$ROOT/llama.cpp" ]; then
